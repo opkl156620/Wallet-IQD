@@ -70,6 +70,11 @@ jobs:
             echo '```'
             grep -hE "^e: |error:|warning: |What went wrong|Caused by:.*(Exception|Error)" \
               gradle-test.log gradle-build.log 2>/dev/null | head -n 120 || echo "(none matched)"
+            echo ""
+            echo "### Failing tests"
+            grep -hE "FAILED|AssertionError|ComparisonFailure|expected:|but was:" \
+              gradle-test.log app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | head -n 80 || echo "(none matched)"
+            grep -h "failure message=" app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | head -n 20 || true
             echo '```'
             echo ""
             echo "### gradle-test.log (tail)"
