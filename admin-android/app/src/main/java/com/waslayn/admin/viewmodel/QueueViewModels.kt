@@ -12,7 +12,7 @@ import javax.inject.Inject
 
 abstract class QueueViewModel<T>(
     private val loader: suspend (AdminRepository) -> Result<T>,
-    private val repository: AdminRepository,
+    protected val repository: AdminRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow<LoadState<T>>(LoadState.Loading)
     val state: StateFlow<LoadState<T>> = _state.asStateFlow()

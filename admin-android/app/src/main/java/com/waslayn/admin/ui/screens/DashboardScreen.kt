@@ -20,7 +20,7 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Percent
-import androidx.compose.material.icons.outlined.Reconcile
+import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -115,7 +115,7 @@ fun DashboardScreen(
             Triple("channels", Icons.Outlined.ManageAccounts, "قنوات السحب والإيداع"),
             Triple("fees", Icons.Outlined.Percent, "الرسوم"),
             Triple("support", Icons.Outlined.History, "الدعم"),
-            Triple("audit", Icons.Outlined.Reconcile, "سجل التدقيق"),
+            Triple("audit", Icons.Outlined.Assessment, "سجل التدقيق"),
         )
         sections.forEach { (route, icon, label) ->
             GlassCard(

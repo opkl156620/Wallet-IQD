@@ -30,8 +30,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -126,7 +128,7 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null) {
         if (onBack != null) {
             IconButton(onClick = onBack) {
                 Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Filled.ArrowBack,
+                    imageVector = Icons.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.back),
                 )
             }
@@ -206,5 +208,3 @@ fun formatIqd(amount: Long): String {
     }
     return (if (negative) "-" else "") + digits + grouped
 }
-
-fun langAr(): Boolean = LocalLanguage.current == "ar"
