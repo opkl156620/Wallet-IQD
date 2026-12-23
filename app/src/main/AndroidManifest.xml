@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  WASLAYN / Wallet-IQD — Phase 1 simulation only.
-  No INTERNET permission: the demo works fully offline after install.
-  No camera, no accounts, no Firebase, no analytics, no admin surface.
+  WASLAYN / Wallet-IQD — production client.
+  Talks only to the Cloudflare Workers API (Supabase-backed). No Firebase,
+  no analytics, no admin surface. Uploads use the system photo picker.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:name=".WaslaynApplication"

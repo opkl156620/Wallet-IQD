@@ -8,6 +8,18 @@ import { isFinancialEnabled, logAudit } from "../lib/index";
 
 const withdrawals = new Hono<{ Bindings: Env }>();
 
+withdrawals.get("/channels", async (c) => {
+  await requireUser(c);
+  const admin = createAdminClient(c.env);
+  const { data } = await admin
+    .from("channels")
+    .select("id, code, name_ar, name_en, kind, is_enabled, instructions")
+    .eq("kind", "withdrawal")
+    .eq("is_enabled", true)
+    .order("sort_order");
+  return c.json({ channels: data ?? [] });
+});
+
 /**
  * Withdrawal: the hold is created together with the request (Postgres RPC).
  * Cancellation is allowed only before payout starts.

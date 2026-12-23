@@ -1,287 +1,205 @@
 package com.waslayn.wallet.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.waslayn.wallet.R
 import com.waslayn.wallet.ui.components.GlassCard
 import com.waslayn.wallet.ui.components.PrimaryButton
 import com.waslayn.wallet.ui.components.ScreenHeader
 import com.waslayn.wallet.ui.components.SecondaryButton
-import com.waslayn.wallet.ui.components.SimulationBanner
 import com.waslayn.wallet.ui.components.WaslaynTextField
+import com.waslayn.wallet.ui.rememberL
+import com.waslayn.wallet.viewmodel.AuthUiState
 import com.waslayn.wallet.viewmodel.AuthViewModel
 
 @Composable
 fun SignInScreen(
     onBack: () -> Unit,
-    onSignedIn: () -> Unit,
+    onSuccess: () -> Unit,
     viewModel: AuthViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.signIn.collectAsStateWithLifecycle()
-
-    LaunchedEffect(state.signedIn) {
-        if (state.signedIn) {
-            viewModel.resetSignIn()
-            onSignedIn()
-        }
-    }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val error = (state as? AuthUiState.Error)?.message
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        ScreenHeader(title = stringResource(R.string.sign_in_title), onBack = onBack)
-        Spacer(Modifier.height(12.dp))
+        ScreenHeader(title = rememberL("تسجيل الدخول", "Sign in"), onBack = onBack)
+        Spacer(Modifier.height(16.dp))
+        GlassCard {
+            Text(
+                rememberL("مرحباً بعودتك", "Welcome back"),
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Spacer(Modifier.height(16.dp))
+            WaslaynTextField(
+                value = email,
+                onValueChange = { email = it },
+                label = rememberL("البريد الإلكتروني", "Email"),
+                keyboardType = KeyboardType.Email,
+                ltr = true,
+                imeAction = ImeAction.Next,
+            )
+            Spacer(Modifier.height(12.dp))
+            WaslaynTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = rememberL("كلمة المرور", "Password"),
+                isPassword = true,
+                ltr = true,
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Done,
+            )
+            if (error != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = authErrorText(error),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            PrimaryButton(
+                text = rememberL("دخول", "Sign in"),
+                onClick = { viewModel.signIn(email, password) },
+                loading = state is AuthUiState.Loading,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
         Text(
-            text = stringResource(R.string.sign_in_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
+            rememberL(
+                "إذا لم تصلك رسالة التأكيد، تحقق من صندوق البريد غير الهام.",
+                "If the confirmation email is missing, check your spam folder.",
+            ),
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(24.dp))
-        WaslaynTextField(
-            value = state.email,
-            onValueChange = viewModel::onSignInEmail,
-            label = stringResource(R.string.email),
-            keyboardType = KeyboardType.Email,
-            ltr = true,
-            supportingText = if (state.emailError == null) stringResource(R.string.sign_in_test_hint) else null,
-            error = state.emailError?.let { resFor(it) },
-        )
-        Spacer(Modifier.height(16.dp))
-        WaslaynTextField(
-            value = state.password,
-            onValueChange = viewModel::onSignInPassword,
-            label = stringResource(R.string.password),
-            isPassword = true,
-            keyboardType = KeyboardType.Password,
-            ltr = true,
-            error = state.passwordError?.let { resFor(it) },
-        )
-        Spacer(Modifier.height(28.dp))
-        PrimaryButton(text = stringResource(R.string.sign_in_button), onClick = viewModel::submitSignIn)
+    }
+    if (state is AuthUiState.Success) {
+        onSuccess()
+        viewModel.reset()
     }
 }
 
 @Composable
 fun CreateAccountScreen(
     onBack: () -> Unit,
-    onSubmitted: () -> Unit,
+    onSuccess: () -> Unit,
+    onEmailConfirmationRequired: () -> Unit,
     viewModel: AuthViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.create.collectAsStateWithLifecycle()
-
-    LaunchedEffect(state.submitted) {
-        if (state.submitted) {
-            viewModel.resetCreate()
-            onSubmitted()
-        }
-    }
+    var fullName by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val error = (state as? AuthUiState.Error)?.message
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-    ) {
-        ScreenHeader(title = stringResource(R.string.create_title), onBack = onBack)
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = stringResource(R.string.create_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(24.dp))
-        WaslaynTextField(
-            value = state.name,
-            onValueChange = viewModel::onCreateName,
-            label = stringResource(R.string.full_name),
-            error = state.nameError?.let { resFor(it) },
-        )
-        Spacer(Modifier.height(16.dp))
-        WaslaynTextField(
-            value = state.email,
-            onValueChange = viewModel::onCreateEmail,
-            label = stringResource(R.string.email),
-            keyboardType = KeyboardType.Email,
-            ltr = true,
-            error = state.emailError?.let { resFor(it) },
-        )
-        Spacer(Modifier.height(16.dp))
-        WaslaynTextField(
-            value = state.password,
-            onValueChange = viewModel::onCreatePassword,
-            label = stringResource(R.string.password),
-            isPassword = true,
-            keyboardType = KeyboardType.Password,
-            ltr = true,
-            error = state.passwordError?.let { resFor(it) },
-        )
-        Spacer(Modifier.height(16.dp))
-        WaslaynTextField(
-            value = state.confirm,
-            onValueChange = viewModel::onCreateConfirm,
-            label = stringResource(R.string.confirm_password),
-            isPassword = true,
-            keyboardType = KeyboardType.Password,
-            ltr = true,
-            error = state.confirmError?.let { resFor(it) },
-        )
-        Spacer(Modifier.height(28.dp))
-        PrimaryButton(text = stringResource(R.string.create_button), onClick = viewModel::submitCreate)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun PendingKycScreen(
-    onExit: () -> Unit,
-) {
-    var showSupport by remember { mutableStateOf(false) }
-    BackHandler(onBack = onExit)
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.Top,
     ) {
-        Text(
-            text = stringResource(R.string.pending_title),
-            style = MaterialTheme.typography.headlineLarge,
-        )
-        Spacer(Modifier.height(20.dp))
-        GlassCard {
-            RowItem(stringResource(R.string.pending_request), "DEMO-KYC-001")
-            Spacer(Modifier.height(12.dp))
-            RowItem(stringResource(R.string.pending_date), "23-12-2026")
-            Spacer(Modifier.height(12.dp))
-            RowItem(stringResource(R.string.pending_status), stringResource(R.string.pending_status))
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.pending_no_wallet),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        ScreenHeader(title = rememberL("إنشاء حساب", "Create account"), onBack = onBack)
         Spacer(Modifier.height(16.dp))
-        SimulationBanner()
-        Text(
-            text = stringResource(R.string.pending_simulation_note),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 12.dp),
-        )
-        Spacer(Modifier.height(28.dp))
-        PrimaryButton(text = stringResource(R.string.pending_support), onClick = { showSupport = true })
-        Spacer(Modifier.height(12.dp))
-        SecondaryButton(text = stringResource(R.string.pending_exit), onClick = onExit)
-    }
-
-    if (showSupport) {
-        ModalBottomSheet(onDismissRequest = { showSupport = false }) {
-            Column(Modifier.padding(24.dp)) {
-                Text(
-                    text = stringResource(R.string.support_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(text = stringResource(R.string.support_reply), style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.support_reply_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(20.dp))
-                PrimaryButton(text = stringResource(R.string.close), onClick = { showSupport = false })
-                Spacer(Modifier.height(24.dp))
-            }
-        }
-    }
-}
-
-@Composable
-fun TestProfileScreen(
-    onExit: () -> Unit,
-) {
-    BackHandler(onBack = onExit)
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.test_profile_title),
-            style = MaterialTheme.typography.headlineLarge,
-        )
-        Spacer(Modifier.height(20.dp))
         GlassCard {
             Text(
-                text = stringResource(R.string.test_profile_limited),
+                rememberL("أنشئ حسابك", "Create your account"),
                 style = MaterialTheme.typography.headlineMedium,
             )
+            Spacer(Modifier.height(16.dp))
+            WaslaynTextField(
+                value = fullName,
+                onValueChange = { fullName = it },
+                label = rememberL("الاسم الكامل", "Full name"),
+            )
             Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.test_profile_subtitle),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            WaslaynTextField(
+                value = email,
+                onValueChange = { email = it },
+                label = rememberL("البريد الإلكتروني", "Email"),
+                keyboardType = KeyboardType.Email,
+                ltr = true,
+            )
+            Spacer(Modifier.height(12.dp))
+            WaslaynTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = rememberL("كلمة المرور", "Password"),
+                isPassword = true,
+                ltr = true,
+                keyboardType = KeyboardType.Password,
+            )
+            Spacer(Modifier.height(12.dp))
+            WaslaynTextField(
+                value = confirm,
+                onValueChange = { confirm = it },
+                label = rememberL("تأكيد كلمة المرور", "Confirm password"),
+                isPassword = true,
+                ltr = true,
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Done,
+            )
+            if (error != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = authErrorText(error),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            PrimaryButton(
+                text = rememberL("إنشاء الحساب", "Create account"),
+                onClick = { viewModel.signUp(email, password, confirm, fullName) },
+                loading = state is AuthUiState.Loading,
             )
         }
         Spacer(Modifier.height(16.dp))
-        SimulationBanner()
-        Spacer(Modifier.height(28.dp))
-        PrimaryButton(text = stringResource(R.string.exit_to_welcome), onClick = onExit)
+        SecondaryButton(
+            text = rememberL("لدي حساب بالفعل", "I already have an account"),
+            onClick = onBack,
+        )
+    }
+    val success = state as? AuthUiState.Success
+    if (success != null) {
+        if (success.needsEmailConfirmation) onEmailConfirmationRequired() else onSuccess()
+        viewModel.reset()
     }
 }
 
 @Composable
-private fun RowItem(label: String, value: String) {
-    androidx.compose.foundation.layout.Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-/** Maps AuthViewModel error tokens to localized strings. */
-@Composable
-private fun resFor(token: String): String = when (token) {
-    "sign_in_email_required" -> stringResource(R.string.sign_in_email_required)
-    "sign_in_invalid_domain" -> stringResource(R.string.sign_in_invalid_domain)
-    "sign_in_password_required" -> stringResource(R.string.sign_in_password_required)
-    "validation_name" -> stringResource(R.string.validation_name)
-    "validation_email" -> stringResource(R.string.validation_email)
-    "validation_password" -> stringResource(R.string.validation_password)
-    "validation_confirm" -> stringResource(R.string.validation_confirm)
-    "validation_mismatch" -> stringResource(R.string.validation_mismatch)
-    else -> token
+private fun authErrorText(code: String): String = when (code) {
+    "invalid_email" -> rememberL("أدخل بريداً إلكترونياً صحيحاً", "Enter a valid email address")
+    "password_short" -> rememberL("كلمة المرور يجب أن تكون 8 أحرف على الأقل", "Password must be at least 8 characters")
+    "password_mismatch" -> rememberL("كلمتا المرور غير متطابقتين", "Passwords do not match")
+    "name_required" -> rememberL("الاسم الكامل مطلوب", "Full name is required")
+    "email_not_confirmed" -> rememberL("لم يتم تأكيد البريد بعد. تحقق من بريدك الإلكتروني.", "Email not confirmed yet. Check your inbox.")
+    "network" -> rememberL("تعذّر الاتصال بالخادم. حاول مرة أخرى.", "Could not reach the server. Try again.")
+    else -> rememberL("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Try again.")
 }

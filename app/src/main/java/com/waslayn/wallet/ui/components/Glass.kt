@@ -212,29 +212,6 @@ fun ScreenHeader(
 }
 
 @Composable
-fun SimulationBanner(modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Mint.copy(alpha = 0.16f))
-            .border(BorderStroke(1.dp, Teal.copy(alpha = 0.45f)), RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier.size(8.dp).clip(CircleShape).background(Teal),
-        )
-        Text(
-            text = stringResource(R.string.simulation_only),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-@Composable
 fun SegmentedSelector(
     options: List<Pair<String, String>>,
     selected: String,
@@ -309,7 +286,7 @@ fun BalanceRow(
             color = if (emphasized) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            text = if (hidden) "••••••" else "${com.waslayn.wallet.domain.TransferEngine.formatIqd(value)} ${stringResource(R.string.iqd_unit)}",
+            text = if (hidden) "••••••" else "${com.waslayn.wallet.domain.WalletFormat.formatIqd(value)} ${stringResource(R.string.iqd_unit)}",
             style = if (emphasized) MaterialTheme.typography.displayLarge else MaterialTheme.typography.headlineMedium,
             color = if (emphasized) Color.White else MaterialTheme.colorScheme.onSurface,
         )
@@ -327,7 +304,7 @@ fun VisibilityToggle(hidden: Boolean, onToggle: () -> Unit) {
     }
 }
 
-object DemoNavIcons {
+object NavIcons {
     val Home = Icons.Outlined.Home
     val Wallet = Icons.Outlined.Wallet
     val Store = Icons.Outlined.Storefront
@@ -359,16 +336,10 @@ fun QuickAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
 @Composable
 fun FloatingBottomBar(
     selectedRoute: String,
+    items: List<Triple<String, androidx.compose.ui.graphics.vector.ImageVector, String>>,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val items = listOf(
-        Triple("demo_home", DemoNavIcons.Home, stringResource(R.string.nav_home)),
-        Triple("demo_wallet", DemoNavIcons.Wallet, stringResource(R.string.nav_wallet)),
-        Triple("demo_store", DemoNavIcons.Store, stringResource(R.string.nav_store)),
-        Triple("demo_history", DemoNavIcons.History, stringResource(R.string.nav_history)),
-        Triple("demo_account", DemoNavIcons.Account, stringResource(R.string.nav_account)),
-    )
     Row(
         modifier = modifier
             .fillMaxWidth()

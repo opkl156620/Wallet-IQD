@@ -2,7 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.dagger.hilt.android")
+    id("com.google.dagger:hilt.android")
     id("com.google.devtools.ksp")
 }
 
@@ -14,9 +14,14 @@ android {
         applicationId = "com.waslayn.wallet"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "3.1.0-phase1"
+        versionCode = 2
+        versionName = "3.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Backend endpoints. Set via local.properties or CI secrets; the
+        // app degrades gracefully (features unavailable) when unset.
+        buildConfigField("String", "API_BASE_URL", "\"${project.findProperty("apiBaseUrl") ?: ""}\"")
+        buildConfigField("String", "SUPABASE_URL", "\"${project.findProperty("supabaseUrl") ?: ""}\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${project.findProperty("supabaseAnonKey") ?: ""}\"")
     }
 
     buildTypes {
@@ -77,6 +82,15 @@ dependencies {
     implementation("com.google.dagger:hilt-android:2.51.1")
     ksp("com.google.dagger:hilt-android-compiler:2.51.1")
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
+
+    // Networking (Cloudflare Workers API via Supabase-backed gateway)
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+
+    // QR codes (receive)
+    implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")

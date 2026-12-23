@@ -37,7 +37,6 @@ fun WelcomeScreen(
     settingsStore: SettingsStore,
     onSignIn: () -> Unit,
     onCreateAccount: () -> Unit,
-    onExploreDemo: () -> Unit,
 ) {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -72,29 +71,11 @@ fun WelcomeScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = stringResource(R.string.welcome_demo_note),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
         Spacer(Modifier.height(28.dp))
 
         PrimaryButton(text = stringResource(R.string.sign_in), onClick = onSignIn)
         Spacer(Modifier.height(12.dp))
         PrimaryButton(text = stringResource(R.string.create_account), onClick = onCreateAccount)
-        Spacer(Modifier.height(12.dp))
-        PrimaryButton(
-            text = stringResource(R.string.explore_demo),
-            onClick = onExploreDemo,
-        )
-        Text(
-            text = stringResource(R.string.demo_account_subtitle),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
         Spacer(Modifier.height(28.dp))
 
         GlassCard {
