@@ -10,6 +10,10 @@ on:
       - "admin-android/**"
   workflow_dispatch:
 
+permissions:
+  contents: read
+  issues: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,19 +38,34 @@ jobs:
         run: chmod +x admin-android/gradlew
       - name: Run unit tests
         working-directory: admin-android
-        env:
-          ANDROID_HOME: /home/runner/android-sdk
-          ANDROID_SDK_ROOT: /home/runner/android-sdk
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest --stacktrace --no-daemon 2>&1 | tee ../gradle-test.log
       - name: Build debug APK
         working-directory: admin-android
         env:
-          ANDROID_HOME: /home/runner/android-sdk
-          ANDROID_SDK_ROOT: /home/runner/android-sdk
           # Cloudflare workers.dev API base URL (set as a repository secret).
-          # Falls back to empty so the APK still builds offline.
+          # Empty fallback keeps offline builds working (features unavailable).
           API_BASE_URL: ${{ secrets.API_BASE_URL }}
-        run: ./gradlew assembleDebug -PapiBaseUrl="${API_BASE_URL}" --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug -PapiBaseUrl="${API_BASE_URL}" --stacktrace --no-daemon 2>&1 | tee ../gradle-build.log
+      - name: Open diagnostics issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Commit: $GITHUB_SHA"
+            echo ""
+            echo "### Compile / error lines"
+            echo '```'
+            grep -hE -A 8 "What went wrong" gradle-test.log gradle-build.log 2>/dev/null | head -n 60 || echo "(no 'What went wrong')"
+            grep -hE "^e: |error:" gradle-test.log gradle-build.log 2>/dev/null | head -n 120 || echo "(none matched)"
+            echo '```'
+          } | gh issue create --title "Admin APK CI failure diagnostics (run $GITHUB_RUN_ID)" --body-file - || true
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
