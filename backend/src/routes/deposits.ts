@@ -51,6 +51,7 @@ deposits.post("/:id/proof", async (c) => {
   const file = form.get("file");
   if (typeof file === "string" || !file) throw validationError("file is required");
   const uploadFile = file as unknown as File;
+  if (!c.env.FILES) throw featureDisabled("Proof uploads are not available on the free plan");
   if (uploadFile.size > 8 * 1024 * 1024) throw validationError("File must be at most 8 MB");
   const deposit = await first<{ id: string; user_id: string; status: string }>(
     c.env.DB, "SELECT id, user_id, status FROM deposits WHERE id = ?", [c.req.param("id")],

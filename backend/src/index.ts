@@ -11,6 +11,7 @@ import store from "./routes/store";
 import misc from "./routes/misc";
 import activation from "./routes/activation";
 import admin from "./routes/admin";
+import adminAuth from "./routes/adminAuth";
 
 export { RateLimiter } from "./durable/rateLimiter";
 
@@ -36,6 +37,7 @@ app.route("/withdrawals", withdrawals);
 app.route("/store", store);
 app.route("/activation", activation);
 app.route("/api", misc);
+app.route("/admin/auth", adminAuth);
 app.route("/admin", admin);
 
 app.notFound((c) => c.json({ error: { code: "NOT_FOUND", message: "Route not found" } }, 404));

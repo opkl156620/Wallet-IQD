@@ -1,0 +1,56 @@
+name: Build Admin APK
+
+on:
+  push:
+    paths:
+      - "admin-android/**"
+      - ".github/workflows/build-admin-apk.yml"
+  pull_request:
+    paths:
+      - "admin-android/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK components (API 34, build-tools 34.0.0)
+        run: |
+          SDK=/home/runner/android-sdk
+          export ANDROID_HOME=$SDK
+          export ANDROID_SDK_ROOT=$SDK
+          mkdir -p "$SDK/cmdline-tools"
+          curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076760_latest.zip
+          unzip -q -o /tmp/cmdtools.zip -d "$SDK/cmdline-tools"
+          mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "platform-tools" >/dev/null
+      - name: Grant execute permission to gradlew
+        run: chmod +x admin-android/gradlew
+      - name: Run unit tests
+        working-directory: admin-android
+        env:
+          ANDROID_HOME: /home/runner/android-sdk
+          ANDROID_SDK_ROOT: /home/runner/android-sdk
+        run: ./gradlew testDebugUnitTest --stacktrace
+      - name: Build debug APK
+        working-directory: admin-android
+        env:
+          ANDROID_HOME: /home/runner/android-sdk
+          ANDROID_SDK_ROOT: /home/runner/android-sdk
+          # Cloudflare workers.dev API base URL (set as a repository secret).
+          # Falls back to empty so the APK still builds offline.
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: ./gradlew assembleDebug -PapiBaseUrl="${API_BASE_URL}" --stacktrace
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WASLAYN-admin-debug-APK
+          path: admin-android/app/build/outputs/apk/debug/app-debug.apk

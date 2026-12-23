@@ -59,6 +59,7 @@ admin.get("/kyc/:id/documents/:docId/file", async (c) => {
     c.env.DB, "SELECT storage_path, mime_type FROM kyc_documents WHERE id = ?", [c.req.param("docId")],
   );
   if (!doc) throw new ApiError(404, "NOT_FOUND", "Document not found");
+  if (!c.env.FILES) throw new ApiError(404, "NOT_FOUND", "Document storage is not configured");
   const object = await c.env.FILES.get(doc.storage_path);
   if (!object) throw new ApiError(404, "NOT_FOUND", "File not found");
   return new Response(object.body, {
@@ -105,6 +106,7 @@ admin.get("/deposits/queue", async (c) => {
 admin.get("/deposits/:id/proof", async (c) => {
   const deposit = await first<{ proof_path: string | null }>(c.env.DB, "SELECT proof_path FROM deposits WHERE id = ?", [c.req.param("id")]);
   if (!deposit?.proof_path) throw new ApiError(404, "NOT_FOUND", "Proof not found");
+  if (!c.env.FILES) throw new ApiError(404, "NOT_FOUND", "Document storage is not configured");
   const object = await c.env.FILES.get(deposit.proof_path);
   if (!object) throw new ApiError(404, "NOT_FOUND", "Proof file not found");
   return new Response(object.body, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" } });

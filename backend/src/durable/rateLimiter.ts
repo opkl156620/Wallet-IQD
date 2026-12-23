@@ -1,10 +1,18 @@
 /**
- * Durable Object rate limiter: one instance per key (IP+route group).
- * Fixed-window counters held in memory; reset each window automatically.
- * Used so auth abuse is throttled consistently across Worker isolates.
+ * SQLite-backed Durable Object rate limiter (free tier).
+ * One instance per key (IP + route group). Fixed-window counters live in
+ * the DO's SQLite storage, so they survive restarts and are consistent
+ * across Worker isolates.
  */
 export class RateLimiter {
-  private counters = new Map<string, { count: number; resetAt: number }>();
+  private sql: SqlStorage;
+
+  constructor(private ctx: DurableObjectState, _env: unknown) {
+    this.sql = ctx.storage.sql;
+    this.sql.exec(
+      "CREATE TABLE IF NOT EXISTS buckets (key TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at INTEGER NOT NULL)",
+    );
+  }
 
   async fetch(request: Request): Promise<Response> {
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
@@ -17,12 +25,19 @@ export class RateLimiter {
       return Response.json({ error: "key, limit and windowSeconds required" }, { status: 400 });
     }
     const now = Date.now();
-    const existing = this.counters.get(body.key);
-    if (!existing || now > existing.resetAt) {
-      this.counters.set(body.key, { count: 1, resetAt: now + body.windowSeconds * 1000 });
+    const existing = this.sql
+      .exec("SELECT count, reset_at FROM buckets WHERE key = ?", body.key)
+      .toArray()[0];
+    if (!existing || Number(existing.reset_at) < now) {
+      this.sql.exec(
+        "INSERT INTO buckets (key, count, reset_at) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, reset_at = excluded.reset_at",
+        body.key,
+        now + body.windowSeconds * 1000,
+      );
       return Response.json({ allowed: true, remaining: body.limit - 1 });
     }
-    existing.count += 1;
-    return Response.json({ allowed: existing.count <= body.limit, remaining: Math.max(0, body.limit - existing.count) });
+    const count = Number(existing.count) + 1;
+    this.sql.exec("UPDATE buckets SET count = ? WHERE key = ?", count, body.key);
+    return Response.json({ allowed: count <= body.limit, remaining: Math.max(0, body.limit - count) });
   }
 }

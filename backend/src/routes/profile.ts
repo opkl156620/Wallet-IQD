@@ -63,6 +63,7 @@ profile.post("/kyc/upload", async (c) => {
   const uploadFile = file as unknown as File;
   if (uploadFile.size > 8 * 1024 * 1024) throw validationError("File must be at most 8 MB");
   if (!uploadFile.type.toLowerCase().startsWith("image/")) throw validationError("Only images are accepted");
+  if (!c.env.FILES) throw featureDisabled("Document uploads are not available on the free plan");
   const ext = uploadFile.type.includes("png") ? "png" : "jpg";
   const key = `kyc/${userId}/${kind}-${Date.now()}.${ext}`;
   await c.env.FILES.put(key, await uploadFile.arrayBuffer(), {

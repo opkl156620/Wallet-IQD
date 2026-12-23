@@ -3,7 +3,6 @@ import type { Env } from "../env";
 import { ApiError, forbidden, unauthorized } from "./errors";
 import { first, num, str, bool } from "./d1";
 import { hashToken, isExpired } from "./password";
-import { verifyAccessJwt } from "./access";
 
 export interface AuthedUser {
   userId: string;
@@ -11,47 +10,42 @@ export interface AuthedUser {
   sessionId: string;
 }
 
+/** Customer session: Bearer token -> hashed lookup in D1 (kind = 'customer'). */
 export async function requireUser(c: Context<{ Bindings: Env }>): Promise<AuthedUser> {
   const header = c.req.header("Authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
   if (!token) throw unauthorized();
-  const tokenHash = await hashToken(token);
-  const session = await first<{ user_id: string; expires_at: string; id: string }>(
+  const session = await first<Record<string, unknown>>(
     c.env.DB,
-    "SELECT s.id, s.user_id, s.expires_at, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
-    [tokenHash],
+    "SELECT s.id, s.user_id, s.expires_at, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.kind = 'customer'",
+    [await hashToken(token)],
   );
-  if (!session || isExpired(session.expires_at)) throw unauthorized("Invalid or expired session");
-  return { userId: session.user_id, email: str((session as unknown as Record<string, unknown>).email), sessionId: session.id };
+  if (!session || isExpired(str(session.expires_at))) throw unauthorized("Invalid or expired session");
+  return { userId: str(session.user_id), email: str(session.email), sessionId: str(session.id) };
 }
 
 /**
- * Owner-only admin API. The caller must present a valid Cloudflare Access
- * JWT (Cf-Access-Jwt-Assertion) issued under the Zero Trust policy that
- * enforces MFA, and the JWT email must match OWNER_EMAIL. The account must
- * also have role 'owner' in D1.
+ * Owner-only admin API. The caller must present an admin session created by
+ * POST /admin/auth/login (password + enrolled TOTP MFA). The account must
+ * also have role 'owner' in D1. No web/Access dependency — native APK only.
  */
-export async function requireOwner(c: Context<{ Bindings: Env }>): Promise<{ email: string; userId: string | null }> {
-  const assertion = c.req.header("Cf-Access-Jwt-Assertion") ?? "";
-  if (!assertion || !c.env.ACCESS_TEAM_DOMAIN || !c.env.ACCESS_AUD || !c.env.OWNER_EMAIL) {
-    throw forbidden("Cloudflare Access is required for owner actions");
-  }
-  let claims: Awaited<ReturnType<typeof verifyAccessJwt>>;
-  try {
-    claims = await verifyAccessJwt(assertion, c.env.ACCESS_TEAM_DOMAIN, c.env.ACCESS_AUD);
-  } catch {
-    throw forbidden("Cloudflare Access authentication failed");
-  }
-  if (claims.email.toLowerCase() !== c.env.OWNER_EMAIL.toLowerCase()) {
+export async function requireOwner(c: Context<{ Bindings: Env }>): Promise<{ email: string; userId: string }> {
+  const header = c.req.header("Authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!token) throw forbidden("Admin authentication required");
+  const session = await first<Record<string, unknown>>(
+    c.env.DB,
+    "SELECT s.id, s.user_id, s.expires_at, u.email, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.kind = 'admin'",
+    [await hashToken(token)],
+  );
+  if (!session || isExpired(str(session.expires_at))) throw forbidden("Admin session expired");
+  if (str(session.role) !== "owner") throw forbidden("Owner access only");
+  if (str(session.email).toLowerCase() !== (c.env.OWNER_EMAIL ?? "").toLowerCase()) {
     throw forbidden("Owner access only");
   }
-  const user = await first<{ id: string; role: string }>(
-    c.env.DB,
-    "SELECT id, role FROM users WHERE email = ? COLLATE NOCASE",
-    [claims.email],
-  );
-  if (!user || user.role !== "owner") throw forbidden("Owner role not found");
-  return { email: claims.email, userId: user.id };
+  const mfa = await first<{ enrolled: number }>(c.env.DB, "SELECT enrolled FROM owner_mfa WHERE user_id = ?", [str(session.user_id)]);
+  if (!mfa || !bool(mfa.enrolled)) throw forbidden("MFA enrollment is required for admin actions");
+  return { email: str(session.email), userId: str(session.user_id) };
 }
 
 export interface ProfileRow {
