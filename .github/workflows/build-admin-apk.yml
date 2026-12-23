@@ -22,16 +22,14 @@ jobs:
           distribution: temurin
           java-version: "17"
       - name: Install Android SDK components (API 34, build-tools 34.0.0)
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT || env.ANDROID_HOME }}
         run: |
-          SDK=/home/runner/android-sdk
-          export ANDROID_HOME=$SDK
-          export ANDROID_SDK_ROOT=$SDK
-          mkdir -p "$SDK/cmdline-tools"
-          curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076760_latest.zip
-          unzip -q -o /tmp/cmdtools.zip -d "$SDK/cmdline-tools"
-          mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
-          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "platform-tools" >/dev/null
+          echo "ANDROID_HOME=${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
       - name: Grant execute permission to gradlew
         run: chmod +x admin-android/gradlew
       - name: Run unit tests
