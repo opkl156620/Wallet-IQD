@@ -50,7 +50,7 @@ class SendViewModel @Inject constructor(
     fun onRecipientChange(value: String) {
         // Keep digits only, preserve leading zeros, cap at 16 digits.
         _state.value = _state.value.copy(
-            recipientDigits = TransferEngine.digitsOnly(value).take(16),
+            recipientDigits = TransferEngine.digitsOnly(value).take(12),
             recipientError = null,
         )
     }
@@ -68,7 +68,7 @@ class SendViewModel @Inject constructor(
         // availability must not leak into this step.
         val reason = when {
             digits.isEmpty() -> TransferEngine.ValidationReason.Empty
-            digits.length > 16 -> TransferEngine.ValidationReason.NumberTooLong
+            digits.length > 12 -> TransferEngine.ValidationReason.NumberTooLong
             !TransferEngine.isValidWalletFormat(digits) -> TransferEngine.ValidationReason.InvalidNumber
             digits == TransferEngine.DEMO_WALLET_DIGITS -> TransferEngine.ValidationReason.SelfTransfer
             digits !in knownRecipientDigits() -> TransferEngine.ValidationReason.UnknownRecipient

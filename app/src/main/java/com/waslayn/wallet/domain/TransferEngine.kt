@@ -18,16 +18,16 @@ object TransferEngine {
     /** Keeps only ASCII digits; leading zeros are preserved for wallet ids. */
     fun digitsOnly(raw: String): String = raw.filter { it in '0'..'9' }
 
-    /** Formats up to 16 digits as WLT-XXXX-XXXX-XXXX (partial groups allowed while typing). */
+    /** Formats up to 12 digits as WLT-XXXX-XXXX-XXXX (partial groups allowed while typing). */
     fun formatWalletNumber(raw: String): String {
-        val digits = digitsOnly(raw).take(16)
+        val digits = digitsOnly(raw).take(12)
         if (digits.isEmpty()) return ""
         val groups = digits.chunked(4).joinToString("-")
         return "WLT-$groups"
     }
 
     fun isValidWalletFormat(digits: String): Boolean =
-        digits.length == 16 && digits.all { it in '0'..'9' }
+        digits.length == 12 && digits.all { it in '0'..'9' }
 
     /** Parses amount digits only. Returns null for empty / non-integer / overflow. */
     fun parseAmount(digits: String): Long? {
@@ -40,14 +40,13 @@ object TransferEngine {
     fun formatIqd(amount: Long): String {
         val negative = amount < 0
         var digits = kotlin.math.abs(amount).toString()
-        val sb = StringBuilder()
+        var grouped = ""
         while (digits.length > 3) {
-            sb.insert(0, ",")
-            sb.insert(0, digits.substring(digits.length - 3))
+            grouped = "," + digits.substring(digits.length - 3) + grouped
             digits = digits.substring(0, digits.length - 3)
         }
-        sb.insert(0, digits)
-        return if (negative) "-$sb" else sb.toString()
+        grouped = digits + grouped
+        return if (negative) "-$grouped" else grouped
     }
 
     sealed interface Validation {
@@ -80,7 +79,7 @@ object TransferEngine {
         knownRecipients: Set<String>,
     ): Validation {
         if (recipientDigits.isEmpty()) return Validation.Invalid(ValidationReason.Empty)
-        if (recipientDigits.length > 16) return Validation.Invalid(ValidationReason.NumberTooLong)
+        if (recipientDigits.length > 12) return Validation.Invalid(ValidationReason.NumberTooLong)
         if (!isValidWalletFormat(recipientDigits)) {
             return Validation.Invalid(ValidationReason.InvalidNumber)
         }

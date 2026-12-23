@@ -20,6 +20,20 @@ class TransferEngineTest {
     }
 
     @Test
+    fun `wallet format is three groups of four digits`() {
+        assertTrue(TransferEngine.isValidWalletFormat("784512039917"))
+        assertFalse(TransferEngine.isValidWalletFormat("78451203991755"))
+        assertEquals(
+            TransferEngine.ValidationReason.NumberTooLong,
+            reasonOf(
+                TransferEngine.validate(
+                    "78451203991755", "1000", 100_000, knownRecipients = known,
+                ),
+            ),
+        )
+    }
+
+    @Test
     fun `thousands separators are locale independent`() {
         assertEquals("100,000", TransferEngine.formatIqd(100_000))
         assertEquals("25,000", TransferEngine.formatIqd(25_000))
