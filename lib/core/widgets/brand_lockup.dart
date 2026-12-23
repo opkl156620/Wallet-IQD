@@ -32,7 +32,11 @@ class BrandLockup extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             widthFactor: wordmark,
             child: Padding(
-              padding: EdgeInsetsDirectional.only(start: markSize * .38),
+              padding: EdgeInsetsDirectional.only(
+                start: markSize * .38,
+                // Tajawal sits high; this centres it on the mark.
+                top: markSize * .1,
+              ),
               child: Text(
                 name,
                 maxLines: 1,

@@ -35,7 +35,7 @@ class WalletTag extends StatelessWidget {
         child: CustomPaint(
           painter: _TagPainter(ringColor: ringColor, fill: fill),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11.5),
+            padding: const EdgeInsets.fromLTRB(18, 12.5, 18, 10.5),
             child: Opacity(
               opacity: label.clamp(0, 1),
               child: Text(

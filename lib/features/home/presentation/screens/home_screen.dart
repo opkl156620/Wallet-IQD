@@ -49,12 +49,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   /// Starts the entrance once the splash sheet has folded into the card.
   void _onHandoff(AnimationStatus status) {
-    if (status != AnimationStatus.completed || _intro.value > 0) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _intro.value = 1;
-    } else {
-      _intro.forward();
-    }
+    if (status != AnimationStatus.completed) return;
+    // A new route reports itself complete for one frame while the navigator
+    // measures it, so only trust the status once that frame is over.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_handoff!.isCompleted || !_intro.isDismissed) return;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _intro.value = 1;
+      } else {
+        _intro.forward();
+      }
+    });
   }
 
   @override

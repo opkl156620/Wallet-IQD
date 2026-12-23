@@ -51,7 +51,7 @@ void main() {
     await start(tester, const Size(392, 850));
     await tester.pump();
     var t = 0;
-    for (var i = 0; i <= 90; i++) {
+    for (var i = 0; i <= 88; i++) {
       await shot(tester, 'tl_${t.toString().padLeft(5, '0')}');
       await tester.pump(const Duration(milliseconds: 80));
       t += 80;
@@ -74,7 +74,7 @@ void main() {
     }
     await tester.pumpAndSettle();
     await shot(tester, 'home_blue');
-    await tester.tap(find.bySemanticsLabel('إخفاء الرصيد').first);
+    await tester.tap(find.text('480,000'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('إرسال'));
     await tester.pump(const Duration(milliseconds: 600));

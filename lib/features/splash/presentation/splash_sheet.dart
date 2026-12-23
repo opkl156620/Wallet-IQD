@@ -71,6 +71,17 @@ class SplashSheet extends StatelessWidget {
           child: CustomPaint(
             painter: _SheetPainter(
               rect: Rect.lerp(full, card, f)!,
+              waveRect: Rect.lerp(
+                // Keeps the hairlines clear of the brand on a tall screen.
+                Rect.fromLTWH(
+                  0,
+                  screen.height * .46,
+                  screen.width,
+                  screen.height * .5,
+                ),
+                card,
+                f,
+              )!,
               clip: RRect.fromRectAndRadius(
                 Rect.lerp(full, strip, f)!,
                 Radius.circular(DeckMetrics.radius * (f * 6).clamp(0, 1)),
@@ -113,6 +124,7 @@ class SplashSheet extends StatelessWidget {
 class _SheetPainter extends CustomPainter {
   const _SheetPainter({
     required this.rect,
+    required this.waveRect,
     required this.clip,
     required this.light,
     required this.wave,
@@ -120,6 +132,7 @@ class _SheetPainter extends CustomPainter {
   });
 
   final Rect rect;
+  final Rect waveRect;
   final RRect clip;
   final double light;
   final double wave;
@@ -130,6 +143,7 @@ class _SheetPainter extends CustomPainter {
     canvas,
     skin: WalletSkin.green,
     rect: rect,
+    waveRect: waveRect,
     clip: clip,
     light: light,
     wave: wave,
@@ -139,6 +153,7 @@ class _SheetPainter extends CustomPainter {
   @override
   bool shouldRepaint(_SheetPainter old) =>
       old.rect != rect ||
+      old.waveRect != waveRect ||
       old.clip != clip ||
       old.light != light ||
       old.wave != wave ||

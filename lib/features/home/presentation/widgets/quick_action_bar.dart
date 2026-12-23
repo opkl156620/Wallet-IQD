@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:material_ui/material_ui.dart';
@@ -94,7 +93,7 @@ class QuickActionBar extends StatelessWidget {
             builder: (context, _) {
               final grown = IntroTimeline.actionBar.on(intro).value;
               if (grown == 0) return const SizedBox.expand();
-              return ClipRect(
+              return ClipRRect(
                 clipper: _GrowClipper(grown, Directionality.of(context)),
                 child: Stack(children: _pills(widths)),
               );
@@ -186,24 +185,27 @@ class QuickActionBar extends StatelessWidget {
 }
 
 /// Lets the bar extend from its reading start.
-class _GrowClipper extends CustomClipper<Rect> {
+class _GrowClipper extends CustomClipper<RRect> {
   const _GrowClipper(this.progress, this.direction);
 
   final double progress;
   final TextDirection direction;
 
   @override
-  Rect getClip(Size size) {
-    final full = (Offset.zero & size).inflate(8);
-    if (progress >= 1) return full;
-    final width = lerpDouble(
-      math.min(size.height, size.width),
-      full.width,
-      progress,
-    )!;
-    return direction == TextDirection.rtl
-        ? Rect.fromLTRB(full.right - width, full.top, full.right, full.bottom)
-        : Rect.fromLTWH(full.left, full.top, width, full.height);
+  RRect getClip(Size size) {
+    final full = Offset.zero & size;
+    if (progress >= 1) return RRect.fromRectXY(full.inflate(8), 0, 0);
+    const height = QuickActionBar._height;
+    final width = lerpDouble(height, size.width, progress)!;
+    return RRect.fromRectAndRadius(
+      Rect.fromLTWH(
+        direction == TextDirection.rtl ? size.width - width : 0,
+        (size.height - height) / 2,
+        width,
+        height,
+      ),
+      const Radius.circular(height / 2),
+    );
   }
 
   @override

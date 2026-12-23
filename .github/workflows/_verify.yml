@@ -20,10 +20,45 @@ jobs:
           flutter pub get 2>&1 | tee out/pub.txt || true
           cp pubspec.lock out/ || true
           dart format lib test 2>&1 | tail -40 > out/format.txt || true
-          git diff -- lib test > out/format.diff || true
+          mkdir -p out/src; cp -r lib test out/src/
           flutter analyze 2>&1 > out/analyze.txt || true
           timeout 600 flutter test > out/test.txt 2>&1 || true
           timeout 900 flutter test tool/shots_test.dart > out/shots.txt 2>&1 || true
+          tar czf out.tgz out
+          base64 -w0 out.tgz > out.b64
+          printf '{"encoding":"base64","content":"' > body.json; cat out.b64 >> body.json; printf '"}' >> body.json
+          sha=$(gh api repos/${{ github.repository }}/git/blobs --input body.json --jq .sha)
+          echo "::notice title=blob::$sha"
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: 3.50.4, cache: true }
+      - run: |
+          mkdir -p out
+          flutter build apk --release > out/build.txt 2>&1; echo "exit $?" >> out/build.txt
+          ls -la build/app/outputs/flutter-apk >> out/build.txt || true
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+        shell: bash {0}
+      - uses: ReactiveCircus/android-emulator-runner@v2
+        continue-on-error: true
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tool/device.sh
+      - if: always()
+        run: |
           tar czf out.tgz out
           base64 -w0 out.tgz > out.b64
           printf '{"encoding":"base64","content":"' > body.json; cat out.b64 >> body.json; printf '"}' >> body.json

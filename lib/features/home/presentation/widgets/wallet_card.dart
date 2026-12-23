@@ -85,8 +85,8 @@ class _CardContent extends StatelessWidget {
     // A soft halo of the wallet's own deep tone keeps white text readable
     // where the mesh is brightest, without adding a visible scrim.
     final halo = [
-      Shadow(color: skin.deep.withValues(alpha: .55), blurRadius: 14),
-      Shadow(color: skin.deep.withValues(alpha: .28), blurRadius: 3),
+      Shadow(color: skin.deep.withValues(alpha: .5), blurRadius: 14),
+      Shadow(color: skin.deep.withValues(alpha: .18), blurRadius: 3),
     ];
     final small = AppText.caption.copyWith(
       color: _white,
@@ -95,7 +95,12 @@ class _CardContent extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.all(DeckMetrics.inset),
+      padding: const EdgeInsets.fromLTRB(
+        DeckMetrics.inset,
+        DeckMetrics.inset,
+        DeckMetrics.inset,
+        13,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -111,28 +116,36 @@ class _CardContent extends StatelessWidget {
             ],
           ),
           const Spacer(),
-          Row(
-            children: [
-              Text('الرصيد المتاح', style: small.copyWith(fontSize: 13)),
-              Pressable(
-                label: hidden ? 'إظهار الرصيد' : 'إخفاء الرصيد',
-                onTap: onToggleHidden,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Icon(
-                    hidden
-                        ? Icons.visibility_off_rounded
-                        : Icons.visibility_rounded,
-                    size: 18,
-                    color: _white,
-                    shadows: halo,
-                  ),
+          // The whole block toggles, which gives the small eye a real target.
+          Pressable(
+            label: hidden
+                ? 'الرصيد مخفي'
+                : 'الرصيد ${formatIqd(wallet.balance)} دينار عراقي',
+            hint: hidden ? 'إظهار الرصيد' : 'إخفاء الرصيد',
+            onTap: onToggleHidden,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('الرصيد المتاح', style: small.copyWith(fontSize: 13)),
+                    const SizedBox(width: 9),
+                    Icon(
+                      hidden
+                          ? Icons.visibility_off_rounded
+                          : Icons.visibility_rounded,
+                      size: 17,
+                      color: _white,
+                      shadows: halo,
+                    ),
+                  ],
                 ),
-              ),
-            ],
+                _Balance(amount: wallet.balance, hidden: hidden, halo: halo),
+              ],
+            ),
           ),
-          _Balance(amount: wallet.balance, hidden: hidden, halo: halo),
-          const SizedBox(height: 10),
+          const SizedBox(height: 5),
           Row(
             children: [
               Text(wallet.holder, style: small.copyWith(fontSize: 13.5)),
@@ -173,10 +186,7 @@ class _Balance extends StatelessWidget {
     );
     final height = MediaQuery.textScalerOf(context).scale(35) * 1.15;
 
-    return Semantics(
-      label: hidden ? 'الرصيد مخفي' : 'الرصيد ${formatIqd(amount)} دينار عراقي',
-      excludeSemantics: true,
-      child: SizedBox(
+    return SizedBox(
         height: height,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 260),
@@ -224,7 +234,6 @@ class _Balance extends StatelessWidget {
                   ),
                 ),
         ),
-      ),
     );
   }
 }

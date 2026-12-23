@@ -8,6 +8,7 @@ class Pressable extends StatefulWidget {
     required this.onTap,
     required this.child,
     this.label,
+    this.hint,
     this.selected,
   });
 
@@ -16,6 +17,9 @@ class Pressable extends StatefulWidget {
 
   /// Replaces the child's semantics when set.
   final String? label;
+
+  /// What a tap does, when [label] describes the content instead.
+  final String? hint;
   final bool? selected;
 
   @override
@@ -34,6 +38,7 @@ class _PressableState extends State<Pressable> {
     return Semantics(
       button: true,
       label: widget.label,
+      hint: widget.hint,
       selected: widget.selected,
       excludeSemantics: widget.label != null,
       onTap: widget.label != null ? widget.onTap : null,

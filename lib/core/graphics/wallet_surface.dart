@@ -11,7 +11,7 @@ import 'color_mesh.dart';
 /// [rect] is the full card. [clip] is the part currently visible, which lets
 /// the splash sheet and the unfolding card share one continuous surface.
 /// [light] blooms the mesh out of the flat base colour, and [wave] draws the
-/// hairlines from start to end.
+/// hairlines from start to end inside [waveRect], or the whole card.
 void paintWalletSurface(
   Canvas canvas, {
   required WalletSkin skin,
@@ -20,6 +20,7 @@ void paintWalletSurface(
   double light = 1,
   double wave = 1,
   double glow = 1,
+  Rect? waveRect,
 }) {
   if (clip.height <= 0 || clip.width <= 0) return;
 
@@ -42,7 +43,7 @@ void paintWalletSurface(
       Paint()..color = skin.base.withValues(alpha: 1 - light),
     );
   }
-  if (wave > 0) _paintWaves(canvas, rect, wave);
+  if (wave > 0) _paintWaves(canvas, waveRect ?? rect, wave);
   canvas.restore();
 
   if (glow > 0) _paintRim(canvas, clip, glow);

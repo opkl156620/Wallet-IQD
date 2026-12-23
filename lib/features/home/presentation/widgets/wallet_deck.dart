@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -136,8 +135,11 @@ class _WalletDeckState extends State<WalletDeck>
     final fromRest = _shuffle.value == 0;
     await _shuffle.animateTo(
       1,
-      duration: Duration(milliseconds: fromRest ? 720 : 600),
-      curve: fromRest ? Curves.easeInOutCubic : Curves.easeOutCubic,
+      duration: Duration(milliseconds: fromRest ? 740 : 680),
+      // After a drag the card is already moving, so it only needs to slow down.
+      curve: fromRest
+          ? Curves.easeInOutCubic
+          : const Cubic(.3, .55, .35, 1),
     );
     if (!mounted) return;
     _front = _next;

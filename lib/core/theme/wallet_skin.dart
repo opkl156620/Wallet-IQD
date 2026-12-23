@@ -7,7 +7,8 @@ import '../graphics/color_mesh.dart';
 ///
 /// Every mesh colour below was fitted to the design reference with a
 /// least-squares solve (mean error under 2/255 per channel), so treat these
-/// grids as measured data rather than hand-picked swatches.
+/// grids as measured data rather than hand-picked swatches. The corner that the
+/// name tag covers was read from the card behind it instead.
 class WalletSkin {
   const WalletSkin({
     required this.surface,
@@ -48,8 +49,8 @@ const _greenSurface = ColorMesh(
   columns: 10,
   rows: 7,
   colors: [
-    Color(0xFF82D4B6), Color(0xFF72D0B0), Color(0xFF66CEAD), Color(0xFF5ECCA9), Color(0xFF53C9A7), Color(0xFF43C5A2), Color(0xFF31C29F), Color(0xFF22C09E), Color(0xFF34C3A4), Color(0xFF4EC8AC),
-    Color(0xFF76D6B5), Color(0xFF67D0AE), Color(0xFF5ECFAC), Color(0xFF56CDA8), Color(0xFF4CCBA6), Color(0xFF3BC6A1), Color(0xFF27C29E), Color(0xFF3EC5A5), Color(0xFF5CCAAD), Color(0xFF5DCAAF),
+    Color(0xFF82D4B6), Color(0xFF72D0B0), Color(0xFF66CEAD), Color(0xFF5ECCA9), Color(0xFF53C9A7), Color(0xFF43C5A2), Color(0xFF31C29F), Color(0xFF22C09E), Color(0xFF24C19C), Color(0xFF1FC099),
+    Color(0xFF76D6B5), Color(0xFF67D0AE), Color(0xFF5ECFAC), Color(0xFF56CDA8), Color(0xFF4CCBA6), Color(0xFF3BC6A1), Color(0xFF27C29E), Color(0xFF3AC4A4), Color(0xFF4CC8A8), Color(0xFF48C7A7),
     Color(0xFF70D6B5), Color(0xFF5FD4AF), Color(0xFF54D3AC), Color(0xFF52D0A9), Color(0xFF55D0AB), Color(0xFF42C9A6), Color(0xFF3AC5A4), Color(0xFF6ACCB0), Color(0xFF74D0B3), Color(0xFF6CCCB2),
     Color(0xFF7CD7B7), Color(0xFF7CD7B8), Color(0xFF76D5B6), Color(0xFF68D2B1), Color(0xFF69D2B0), Color(0xFF61CDAD), Color(0xFF56C6A9), Color(0xFF3CC1A3), Color(0xFF33C1A3), Color(0xFF34C3A6),
     Color(0xFFA3D4BC), Color(0xFFACD6BE), Color(0xFFA6D7C0), Color(0xFF9ED5BE), Color(0xFF8FD1B9), Color(0xFF7FC9B0), Color(0xFF2DB89A), Color(0xFF00B28D), Color(0xFF00B48E), Color(0xFF00B691),
@@ -62,8 +63,8 @@ const _blueSurface = ColorMesh(
   columns: 10,
   rows: 7,
   colors: [
-    Color(0xFFC6C3DE), Color(0xFFC2BCDB), Color(0xFFB7B5DC), Color(0xFF9FACE7), Color(0xFF82A2F2), Color(0xFF6F97F0), Color(0xFF648BEC), Color(0xFF6482E7), Color(0xFF7C85DD), Color(0xFF9B8CD2),
-    Color(0xFFC7C2E3), Color(0xFFC5BBDE), Color(0xFFBDB4DD), Color(0xFFA1AAE8), Color(0xFF7FA0F3), Color(0xFF6E93EF), Color(0xFF6286ED), Color(0xFF808DE7), Color(0xFFA695D7), Color(0xFFAD91D3),
+    Color(0xFFC6C3DE), Color(0xFFC2BCDB), Color(0xFFB7B5DC), Color(0xFF9FACE7), Color(0xFF82A2F2), Color(0xFF6F97F0), Color(0xFF648BEC), Color(0xFF607DE7), Color(0xFF5C76E8), Color(0xFF5770E7),
+    Color(0xFFC7C2E3), Color(0xFFC5BBDE), Color(0xFFBDB4DD), Color(0xFFA1AAE8), Color(0xFF7FA0F3), Color(0xFF6E93EF), Color(0xFF6286ED), Color(0xFF7B8BE7), Color(0xFF938BDC), Color(0xFF9487DA),
     Color(0xFFBFBFE6), Color(0xFFC0B9E4), Color(0xFFB6B2E6), Color(0xFF9BABEE), Color(0xFF86A7F5), Color(0xFF7399F3), Color(0xFF768FEF), Color(0xFFB39FDE), Color(0xFFC7A0D5), Color(0xFFC197D2),
     Color(0xFFB4BEE7), Color(0xFFB7BCE5), Color(0xFFAFB5E5), Color(0xFF97ACEF), Color(0xFF8EAEF4), Color(0xFF88A8F3), Color(0xFF8D98EA), Color(0xFF8385E2), Color(0xFF7F7EE2), Color(0xFF847DE1),
     Color(0xFFC1CDDB), Color(0xFFCCD1D4), Color(0xFFD1CCD5), Color(0xFFC2C0D5), Color(0xFFB5B8D9), Color(0xFFA8ADDA), Color(0xFF687FE3), Color(0xFF3861EB), Color(0xFF315CEE), Color(0xFF335CED),
