@@ -3,6 +3,7 @@ package com.waslayn.wallet.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.waslayn.wallet.R
 import com.waslayn.wallet.ui.theme.BlueLight
 import com.waslayn.wallet.ui.theme.LocalIsDarkTheme
+import com.waslayn.wallet.ui.theme.Navy
 import com.waslayn.wallet.ui.theme.Mint
 import com.waslayn.wallet.ui.theme.RiverBlue
 import com.waslayn.wallet.ui.theme.Teal
@@ -108,7 +110,10 @@ fun PrimaryButton(
             .fillMaxWidth()
             .height(56.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (enabled) BrandGradient else MaterialTheme.colorScheme.surfaceVariant)
+            .then(
+                if (enabled) Modifier.background(BrandGradient)
+                else Modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+            )
             .clickable(
                 enabled = enabled && !loading,
                 interactionSource = remember { MutableInteractionSource() },

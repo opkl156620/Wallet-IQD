@@ -86,7 +86,7 @@ fun WaslaynApp(
     val showBottomBar = currentRoute in DEMO_STATIONS
 
     // The opening overlay covers the already-composed welcome screen.
-    var showSplash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+    var showSplash by remember { mutableStateOf(true) }
 
     WaslaynTheme(themeMode = settings.themeMode, language = settings.language) {
         Scaffold(

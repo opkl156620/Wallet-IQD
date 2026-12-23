@@ -1,7 +1,6 @@
 package com.waslayn.wallet.di
 
 import dagger.Module
-import dagger.hilt.HiltComponent
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 
