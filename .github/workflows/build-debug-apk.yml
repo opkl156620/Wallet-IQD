@@ -68,7 +68,8 @@ jobs:
             echo ""
             echo "### Compile / error lines (all logs)"
             echo '```'
-            grep -hE "^e: |error:|warning: |What went wrong|Caused by:.*(Exception|Error)" \
+            grep -hE -A 8 "What went wrong" gradle-test.log gradle-build.log 2>/dev/null | head -n 60 || echo "(no 'What went wrong')"
+            grep -hE "^e: |error:|Caused by:.*(Exception|Error)" \
               gradle-test.log gradle-build.log 2>/dev/null | head -n 120 || echo "(none matched)"
             echo ""
             echo "### Failing tests"
