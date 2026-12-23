@@ -66,14 +66,20 @@ jobs:
             echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "Commit: $GITHUB_SHA"
             echo ""
+            echo "### Compile / error lines (all logs)"
+            echo '```'
+            grep -hE "^e: |error:|warning: |What went wrong|Caused by:.*(Exception|Error)" \
+              gradle-test.log gradle-build.log 2>/dev/null | head -n 120 || echo "(none matched)"
+            echo '```'
+            echo ""
             echo "### gradle-test.log (tail)"
             echo '```'
-            tail -n 200 gradle-test.log 2>/dev/null || echo "(no test log)"
+            tail -n 120 gradle-test.log 2>/dev/null || echo "(no test log)"
             echo '```'
             echo ""
             echo "### gradle-build.log (tail)"
             echo '```'
-            tail -n 200 gradle-build.log 2>/dev/null || echo "(no build log)"
+            tail -n 120 gradle-build.log 2>/dev/null || echo "(no build log)"
             echo '```'
           } > /tmp/diag-body.md
           gh issue create --title "CI failure diagnostics (run $GITHUB_RUN_ID)" --body-file /tmp/diag-body.md || true
