@@ -1,0 +1,26 @@
+{
+  "name": "waslayn-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "WASLAYN / Wallet-IQD \u2014 Cloudflare Workers API (D1 + R2 + Durable Objects, no external backend)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "deploy": "wrangler deploy",
+    "deploy:dry-run": "wrangler deploy --dry-run",
+    "db:migrate:local": "wrangler d1 migrations apply waslayn-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply waslayn-db --remote",
+    "deploy:full": "sh deploy.sh"
+  },
+  "dependencies": {
+    "hono": "^4.6.14"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241210.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.5",
+    "wrangler": "^3.95.0"
+  }
+}

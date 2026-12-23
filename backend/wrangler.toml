@@ -1,0 +1,50 @@
+# WASLAYN API — Cloudflare FREE tier only, deployed on workers.dev.
+# D1 (waslayn-db) · SQLite-backed Durable Objects · no R2, no Email Sending,
+# no paid domain. Optional bindings (FILES / EMAIL) are declared only when
+# the owner enables them later; the API degrades safely without them.
+# Deploy via Cloudflare Git integration with root directory = "backend",
+# or via GitHub Actions (deploy-backend.yml). See docs/SETUP-AR.md.
+name = "waslayn-api"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+# Non-secret configuration only.
+[vars]
+APP_ENV = "production"
+FINANCIAL_OPERATIONS_ENABLED = "false"
+KYC_ENABLED = "true"
+REGISTRATION_ENABLED = "true"
+# NOTE: there is intentionally NO owner email / placeholder credential here.
+# The single owner is enrolled once via a Worker secret:
+#   npx wrangler secret put OWNER_ENROLLMENT_SECRET
+# then POST /admin/auth/owner-enroll (secret + TOTP). See docs/SETUP-AR.md.
+SITE_URL = "https://waslayn-api.workers.dev"
+
+# D1 database (pre-created). Migrations MUST run before `wrangler deploy`:
+# use `npm run deploy:full` (runs `wrangler d1 migrations apply --remote`
+# first) in Cloudflare Git integration, or deploy-backend.yml in Actions.
+[[d1_databases]]
+binding = "DB"
+database_name = "waslayn-db"
+database_id = "d55c965a-5574-45d5-9440-9995e7be09ee"
+migrations_dir = "migrations"
+
+# SQLite-backed Durable Objects (free tier): rate limiting / concurrency.
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RateLimiter"]
+
+# Optional later (NOT free-required): private R2 for documents and Email
+# Sending for verification emails. Until bound, KYC uploads and email
+# verification return a safe "unavailable" state — never a bypass.
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "waslayn-files"
+# [[send_email]]
+# name = "EMAIL"

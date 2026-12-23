@@ -1,0 +1,10 @@
+CREATE INDEX idx_operations_actor ON operations (actor_id, created_at DESC);
+CREATE INDEX idx_ledger_operation ON ledger_entries (operation_id);
+CREATE INDEX idx_kyc_user ON kyc_requests (user_id, created_at DESC);
+CREATE INDEX idx_deposits_status ON deposits (status, created_at);
+CREATE INDEX idx_withdrawals_status ON withdrawals (status, created_at);
+CREATE INDEX idx_products_active ON products (is_active, sort_order);
+CREATE INDEX idx_codes_available ON product_codes (product_id, status);
+CREATE INDEX idx_sessions_user ON sessions (user_id);
+CREATE INDEX idx_tickets_user ON support_tickets (user_id, updated_at DESC);
+CREATE INDEX idx_notifications_user ON notifications (user_id, created_at DESC);

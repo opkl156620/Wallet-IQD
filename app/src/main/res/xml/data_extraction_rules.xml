@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simulation only: never back up the local demo ledger. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude name="waslayn_sim.json" />
+        <exclude name="waslayn_settings.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude name="waslayn_sim.json" />
+        <exclude name="waslayn_settings.xml" />
+    </device-transfer>
+</data-extraction-rules>

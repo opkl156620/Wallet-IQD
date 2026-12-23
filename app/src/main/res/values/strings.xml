@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WASLAYN</string>
+
+    <!-- Welcome -->
+    <string name="welcome_subtitle">Your Iraqi wallet, in a calmer form.</string>
+    <string name="sign_in">Sign in</string>
+    <string name="create_account">Create account</string>
+    <string name="language">Language</string>
+    <string name="theme">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="opening_sound">Opening sound</string>
+    <string name="reduce_motion">Reduce motion</string>
+    <string name="hide_balance">Hide balances</string>
+    <string name="display_settings">Display</string>
+    <string name="back">Back</string>
+    <!-- Test profile (no wallet) -->
+    <!-- Pending KYC -->
+    <!-- Demo home / wallet -->
+    <string name="home_greeting">Good day</string>
+    <string name="hide">Hide</string>
+    <string name="show">Show</string>
+    <string name="copy">Copy</string>
+    <!-- Send flow -->
+    <!-- Confirmation -->
+    <string name="processing">Processing…</string>
+
+    <!-- Results / receipt -->
+    <!-- Locked stations -->
+    <!-- My account -->
+    <!-- Validation errors -->
+    <string name="iqd_unit">IQD</string>
+</resources>
