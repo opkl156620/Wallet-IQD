@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">وصلين</string>
+
+    <!-- الترحيب -->
+    <string name="welcome_title">وصلين</string>
+    <string name="welcome_subtitle">محفظتك العراقية بصيغة أهدأ.</string>
+    <string name="welcome_demo_note">محاكاة المرحلة الأولى. لا أموال أو مستندات أو حسابات حقيقية.</string>
+    <string name="sign_in">تسجيل الدخول</string>
+    <string name="create_account">إنشاء حساب جديد</string>
+    <string name="explore_demo">استكشاف التطبيق بحساب تجريبي</string>
+    <string name="demo_account_subtitle">ملف تجريبي مفعّل بأرصدة عيّنة</string>
+    <string name="language">اللغة</string>
+    <string name="theme">المظهر</string>
+    <string name="theme_system">النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="opening_sound">صوت الافتتاح</string>
+    <string name="reduce_motion">تقليل الحركة</string>
+    <string name="hide_balance">إخفاء الأرصدة</string>
+    <string name="display_settings">العرض</string>
+    <string name="back">رجوع</string>
+    <string name="close">إغلاق</string>
+    <string name="cancel">إلغاء</string>
+    <string name="confirm">تأكيد</string>
+    <string name="simulation_only">محاكاة فقط — لم تُحوَّل أموال حقيقية</string>
+    <string name="demo_badge">تجريبي</string>
+    <string name="demo_only_banner">حساب تجريبي — بيانات عيّنة فقط</string>
+
+    <!-- الدخول (محاكاة) -->
+    <string name="sign_in_title">تسجيل الدخول</string>
+    <string name="sign_in_subtitle">هذه المحاكاة تستخدم بيانات اختبار فقط. لا تُرسل كلمة المرور ولا تُحفظ ولا تُسجَّل.</string>
+    <string name="email">البريد الإلكتروني</string>
+    <string name="password">كلمة المرور</string>
+    <string name="sign_in_button">متابعة</string>
+    <string name="sign_in_test_hint">يجب أن ينتهي بريد الاختبار بـ @example.invalid</string>
+    <string name="sign_in_invalid_domain">استخدم بريد اختبار ينتهي بـ @example.invalid</string>
+    <string name="sign_in_password_required">أدخل كلمة مرور (اختبار فقط)</string>
+    <string name="sign_in_email_required">أدخل بريد اختبار</string>
+
+    <!-- ملف الاختبار (بلا محفظة) -->
+    <string name="test_profile_title">ملف الاختبار</string>
+    <string name="test_profile_subtitle">تم تسجيل الدخول ببيانات اختبار فقط. هذا الملف بلا محفظة أو رصيد أو محطات.</string>
+    <string name="test_profile_limited">ملف اختبار محدود</string>
+    <string name="exit_to_welcome">الخروج إلى الترحيب</string>
+
+    <!-- إنشاء حساب (محاكاة) -->
+    <string name="create_title">إنشاء حساب جديد</string>
+    <string name="create_subtitle">محاكاة فقط. لا يُرسل شيء ولا تُحفظ كلمة المرور.</string>
+    <string name="full_name">الاسم الكامل</string>
+    <string name="confirm_password">تأكيد كلمة المرور</string>
+    <string name="create_button">إنشاء حساب تجريبي</string>
+    <string name="validation_name">أدخل الاسم الكامل</string>
+    <string name="validation_email">أدخل بريد اختبار ينتهي بـ @example.invalid</string>
+    <string name="validation_password">أدخل كلمة مرور من 4 أحرف على الأقل (اختبار فقط)</string>
+    <string name="validation_confirm">أكّد كلمة المرور</string>
+    <string name="validation_mismatch">كلمتا المرور غير متطابقتين</string>
+
+    <!-- انتظار التوثيق -->
+    <string name="pending_title">بانتظار التوثيق</string>
+    <string name="pending_status">بانتظار التوثيق</string>
+    <string name="pending_request">الطلب</string>
+    <string name="pending_date">التاريخ</string>
+    <string name="pending_support">الدعم التجريبي</string>
+    <string name="pending_exit">الخروج</string>
+    <string name="pending_simulation_note">محاكاة فقط. لم تُرسل وثائق أو طلب فعلي إلى المالك.</string>
+    <string name="pending_no_wallet">لا يُصدر رقم محفظة أو رصيد في المرحلة الأولى.</string>
+    <string name="support_title">الدعم التجريبي</string>
+    <string name="support_reply">هذا رد محلي تجريبي. لم تُرسل رسالة ولم يُتواصل مع فريق دعم حقيقي.</string>
+    <string name="support_reply_body">يُعرض طلبك التجريبي DEMO-KYC-001 بانتظار التوثيق في هذه المحاكاة. لم يُقدَّم شيء.</string>
+
+    <!-- الرئيسية / المحفظة -->
+    <string name="home_greeting">يومك سعيد</string>
+    <string name="available">المتاح</string>
+    <string name="reserved">المحجوز</string>
+    <string name="total">الإجمالي</string>
+    <string name="hide">إخفاء</string>
+    <string name="show">إظهار</string>
+    <string name="quick_send">إرسال</string>
+    <string name="quick_receive">استلام</string>
+    <string name="quick_wallet">المحفظة</string>
+    <string name="recent_movements">آخر الحركات</string>
+    <string name="no_movements">لا حركات بعد. جرّب إرسالاً تجريبياً.</string>
+    <string name="wallet_title">المحفظة</string>
+    <string name="wallet_number">رقم المحفظة</string>
+    <string name="copy">نسخ</string>
+    <string name="copied">تم النسخ</string>
+    <string name="receive_title">استلام</string>
+    <string name="receive_subtitle">شارك رقم المحفظة التجريبي هذا مع المُرسل. إنه رقم عيّنة فقط.</string>
+    <string name="send">إرسال</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_wallet">المحفظة</string>
+    <string name="nav_store">المتجر</string>
+    <string name="nav_history">السجل</string>
+    <string name="nav_account">حسابي</string>
+
+    <!-- مسار الإرسال -->
+    <string name="send_recipient_title">المستلم</string>
+    <string name="send_recipient_subtitle">أدخل رقم محفظة اختبار بالصيغة WLT-XXXX-XXXX-XXXX.</string>
+    <string name="recipient_number">رقم المحفظة</string>
+    <string name="use_sample_recipient">استخدام مستلم عيّنة</string>
+    <string name="continue">متابعة</string>
+    <string name="amount_title">المبلغ</string>
+    <string name="amount_subtitle">دنانير عراقية صحيحة فقط. لا يمكن إنفاق الرصيد المحجوز.</string>
+    <string name="amount_label">المبلغ (د.ع)</string>
+    <string name="confirm_amount">متابعة</string>
+    <string name="review_recipient_title">مراجعة المستلم</string>
+    <string name="review_transfer_title">مراجعة التحويل</string>
+    <string name="recipient_label">المستلم</string>
+    <string name="amount">المبلغ</string>
+    <string name="fee">الرسم</string>
+    <string name="total_due">الإجمالي</string>
+    <string name="expected_available">المتاح المتوقع بعد الإرسال</string>
+    <string name="confirm_transfer">تأكيد التحويل</string>
+    <string name="seconds_left">متبقٍّ %1$d ثانية</string>
+    <string name="intent_expired_msg">انتهت صلاحية المراجعة. ابدأ مراجعة جديدة.</string>
+    <string name="edit_recipient">تعديل المستلم</string>
+    <string name="edit_amount">تعديل المبلغ</string>
+
+    <!-- التأكيد -->
+    <string name="confirm_code_title">تأكيد تجريبي</string>
+    <string name="confirm_code_subtitle">محاكاة فقط. أدخل أي رمز مثال من 6 أرقام. لا يُحفظ شيء.</string>
+    <string name="confirm_code_label">رمز المثال</string>
+    <string name="confirm_code_hint">مثال: 123456</string>
+    <string name="confirm_code_invalid">أدخل رمز مثال من 6 أرقام</string>
+    <string name="processing">جارٍ المعالجة…</string>
+
+    <!-- النتائج / الإيصال -->
+    <string name="result_success">اكتمل التحويل (محاكاة)</string>
+    <string name="result_failure">فشل التحويل</string>
+    <string name="result_expired">انتهت صلاحية المراجعة</string>
+    <string name="result_insufficient">المبلغ يتجاوز الرصيد المتاح</string>
+    <string name="result_unknown">المستلم غير موجود</string>
+    <string name="result_self">لا يمكنك الإرسال إلى محفظتك نفسها</string>
+    <string name="result_invalid">مبلغ أو مستلم غير صالح</string>
+    <string name="receipt_title">إيصال داخلي</string>
+    <string name="receipt_reference">المرجع</string>
+    <string name="receipt_recipient">المستلم</string>
+    <string name="receipt_amount">المبلغ</string>
+    <string name="receipt_fee">الرسم</string>
+    <string name="receipt_total">الإجمالي</string>
+    <string name="receipt_date">التاريخ</string>
+    <string name="receipt_simulation_badge">محاكاة فقط — لم تُحوَّل أموال حقيقية</string>
+    <string name="done">تم</string>
+    <string name="verifying_title">جارٍ التحقق من النتيجة</string>
+    <string name="verifying_subtitle">لم تُحسم نتيجة التحويل بعد. لا تُعد المحاولة — تحقق من هذه العملية نفسها.</string>
+    <string name="verify_result">التحقق من هذا التحويل</string>
+
+    <!-- محطات مقفلة -->
+    <string name="store_locked_title">المتجر</string>
+    <string name="store_locked_body">المتجر غير متاح في المرحلة الأولى. تغطي هذه المحاكاة الترحيب والتحويلات التجريبية فقط.</string>
+    <string name="history_locked_title">السجل</string>
+    <string name="history_locked_body">السجل الكامل غير متاح في المرحلة الأولى. تظهر حركات العرض الأخيرة في الرئيسية.</string>
+    <string name="locked_badge">غير متاح في المرحلة الأولى</string>
+
+    <!-- حسابي -->
+    <string name="account_title">حسابي</string>
+    <string name="account_demo_name">مستخدم تجريبي</string>
+    <string name="account_demo_subtitle">ملف تجريبي مفعّل</string>
+    <string name="version_label">الإصدار</string>
+    <string name="exit_demo">الخروج من الحساب التجريبي</string>
+    <string name="settings_language">اللغة</string>
+    <string name="settings_theme">المظهر</string>
+
+    <!-- أخطاء التحقق -->
+    <string name="error_empty">أدخل قيمة</string>
+    <string name="error_zero">يجب أن يكون المبلغ أكبر من صفر</string>
+    <string name="error_decimal">دنانير صحيحة فقط — بلا كسور</string>
+    <string name="error_exceeds">المبلغ مع الرسم يتجاوز الرصيد المتاح</string>
+    <string name="error_self">لا يمكنك الإرسال إلى محفظتك نفسها</string>
+    <string name="error_unknown_recipient">المستلم غير موجود في دليل العرض</string>
+    <string name="error_invalid_number">أدخل رقم محفظة بالصيغة WLT-XXXX-XXXX-XXXX</string>
+    <string name="error_amount_overflow">المبلغ كبير جداً</string>
+    <string name="error_number_too_long">رقم المحفظة طويل جداً</string>
+    <string name="iqd_unit">د.ع</string>
+</resources>

@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WASLAYN</string>
+
+    <!-- Welcome -->
+    <string name="welcome_title">WASLAYN</string>
+    <string name="welcome_subtitle">Your Iraqi wallet, in a calmer form.</string>
+    <string name="welcome_demo_note">Phase 1 simulation. No real money, documents, or accounts are used.</string>
+    <string name="sign_in">Sign in</string>
+    <string name="create_account">Create account</string>
+    <string name="explore_demo">Explore with a demo account</string>
+    <string name="demo_account_subtitle">Activated demo profile with sample balances</string>
+    <string name="language">Language</string>
+    <string name="theme">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="opening_sound">Opening sound</string>
+    <string name="reduce_motion">Reduce motion</string>
+    <string name="hide_balance">Hide balances</string>
+    <string name="display_settings">Display</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+    <string name="confirm">Confirm</string>
+    <string name="simulation_only">Simulation only — no real money was transferred</string>
+    <string name="demo_badge">Demo</string>
+    <string name="demo_only_banner">Demo profile — sample data only</string>
+
+    <!-- Sign in (simulation) -->
+    <string name="sign_in_title">Sign in</string>
+    <string name="sign_in_subtitle">This simulation uses test data only. No password is sent, stored, or logged.</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="sign_in_button">Continue</string>
+    <string name="sign_in_test_hint">Test email must end with @example.invalid</string>
+    <string name="sign_in_invalid_domain">Use a test email ending in @example.invalid</string>
+    <string name="sign_in_password_required">Enter a password (test only)</string>
+    <string name="sign_in_email_required">Enter a test email</string>
+
+    <!-- Test profile (no wallet) -->
+    <string name="test_profile_title">Test profile</string>
+    <string name="test_profile_subtitle">Signed in with test data only. This profile has no wallet, balance, or stations.</string>
+    <string name="test_profile_limited">Limited test profile</string>
+    <string name="exit_to_welcome">Exit to welcome</string>
+
+    <!-- Create account (simulation) -->
+    <string name="create_title">Create account</string>
+    <string name="create_subtitle">Simulation only. Nothing is sent and no password is stored.</string>
+    <string name="full_name">Full name</string>
+    <string name="confirm_password">Confirm password</string>
+    <string name="create_button">Create test account</string>
+    <string name="validation_name">Enter the full name</string>
+    <string name="validation_email">Enter a test email ending in @example.invalid</string>
+    <string name="validation_password">Enter a password of at least 4 characters (test only)</string>
+    <string name="validation_confirm">Confirm the password</string>
+    <string name="validation_mismatch">Passwords do not match</string>
+
+    <!-- Pending KYC -->
+    <string name="pending_title">Verification pending</string>
+    <string name="pending_status">Pending verification</string>
+    <string name="pending_request">Request</string>
+    <string name="pending_date">Date</string>
+    <string name="pending_support">Demo support</string>
+    <string name="pending_exit">Exit</string>
+    <string name="pending_simulation_note">Simulation only. No documents or actual request were sent to the owner.</string>
+    <string name="pending_no_wallet">No wallet number or balance is issued in Phase 1.</string>
+    <string name="support_title">Demo support</string>
+    <string name="support_reply">This is a local demo reply. No message was sent and no real support team was contacted.</string>
+    <string name="support_reply_body">Your test request DEMO-KYC-001 is shown as pending verification in this simulation. Nothing was submitted.</string>
+
+    <!-- Demo home / wallet -->
+    <string name="home_greeting">Good day</string>
+    <string name="available">Available</string>
+    <string name="reserved">Reserved</string>
+    <string name="total">Total</string>
+    <string name="hide">Hide</string>
+    <string name="show">Show</string>
+    <string name="quick_send">Send</string>
+    <string name="quick_receive">Receive</string>
+    <string name="quick_wallet">Wallet</string>
+    <string name="recent_movements">Recent movements</string>
+    <string name="no_movements">No movements yet. Try a demo transfer.</string>
+    <string name="wallet_title">Wallet</string>
+    <string name="wallet_number">Wallet number</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="receive_title">Receive</string>
+    <string name="receive_subtitle">Share this demo wallet number with the sender. It is a sample number only.</string>
+    <string name="send">Send</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_wallet">Wallet</string>
+    <string name="nav_store">Store</string>
+    <string name="nav_history">History</string>
+    <string name="nav_account">My account</string>
+
+    <!-- Send flow -->
+    <string name="send_recipient_title">Recipient</string>
+    <string name="send_recipient_subtitle">Enter a test wallet number in the format WLT-XXXX-XXXX-XXXX.</string>
+    <string name="recipient_number">Wallet number</string>
+    <string name="use_sample_recipient">Use a sample recipient</string>
+    <string name="continue">Continue</string>
+    <string name="amount_title">Amount</string>
+    <string name="amount_subtitle">Whole Iraqi dinars only. The reserved balance cannot be spent.</string>
+    <string name="amount_label">Amount (IQD)</string>
+    <string name="confirm_amount">Continue</string>
+    <string name="review_recipient_title">Review recipient</string>
+    <string name="review_transfer_title">Review transfer</string>
+    <string name="recipient_label">Recipient</string>
+    <string name="amount">Amount</string>
+    <string name="fee">Fee</string>
+    <string name="total_due">Total</string>
+    <string name="expected_available">Available after sending</string>
+    <string name="confirm_transfer">Confirm transfer</string>
+    <string name="seconds_left">%1$d seconds left</string>
+    <string name="intent_expired_msg">The review has expired. Start a new review.</string>
+    <string name="edit_recipient">Edit recipient</string>
+    <string name="edit_amount">Edit amount</string>
+
+    <!-- Confirmation -->
+    <string name="confirm_code_title">Demo confirmation</string>
+    <string name="confirm_code_subtitle">Simulation only. Enter any 6-digit example code. Nothing is stored.</string>
+    <string name="confirm_code_label">Example code</string>
+    <string name="confirm_code_hint">Example: 123456</string>
+    <string name="confirm_code_invalid">Enter a 6-digit example code</string>
+    <string name="processing">Processing…</string>
+
+    <!-- Results / receipt -->
+    <string name="result_success">Transfer completed (simulation)</string>
+    <string name="result_failure">Transfer failed</string>
+    <string name="result_expired">Review expired</string>
+    <string name="result_insufficient">Amount exceeds the available balance</string>
+    <string name="result_unknown">Recipient not found</string>
+    <string name="result_self">You cannot send to yourself</string>
+    <string name="result_invalid">Invalid amount or recipient</string>
+    <string name="receipt_title">Internal receipt</string>
+    <string name="receipt_reference">Reference</string>
+    <string name="receipt_recipient">Recipient</string>
+    <string name="receipt_amount">Amount</string>
+    <string name="receipt_fee">Fee</string>
+    <string name="receipt_total">Total</string>
+    <string name="receipt_date">Date</string>
+    <string name="receipt_simulation_badge">Simulation only — no real money was transferred</string>
+    <string name="done">Done</string>
+    <string name="verifying_title">Checking the result</string>
+    <string name="verifying_subtitle">The transfer outcome is not confirmed yet. Do not try again — check this same operation.</string>
+    <string name="verify_result">Check this transfer</string>
+
+    <!-- Locked stations -->
+    <string name="store_locked_title">Store</string>
+    <string name="store_locked_body">The store is not available in Phase 1. This simulation covers the welcome flow and demo transfers only.</string>
+    <string name="history_locked_title">History</string>
+    <string name="history_locked_body">Full history is not available in Phase 1. Recent demo movements appear on Home.</string>
+    <string name="locked_badge">Not available in Phase 1</string>
+
+    <!-- My account -->
+    <string name="account_title">My account</string>
+    <string name="account_demo_name">Demo User</string>
+    <string name="account_demo_subtitle">Activated demo profile</string>
+    <string name="version_label">Version</string>
+    <string name="exit_demo">Exit demo account</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_theme">Appearance</string>
+
+    <!-- Validation errors -->
+    <string name="error_empty">Enter a value</string>
+    <string name="error_zero">Amount must be greater than zero</string>
+    <string name="error_decimal">Whole dinars only — no fractions</string>
+    <string name="error_exceeds">Amount plus fee exceeds the available balance</string>
+    <string name="error_self">You cannot send to your own wallet</string>
+    <string name="error_unknown_recipient">Recipient not found in the demo directory</string>
+    <string name="error_invalid_number">Enter a wallet number in the format WLT-XXXX-XXXX-XXXX</string>
+    <string name="error_amount_overflow">Amount is too large</string>
+    <string name="error_number_too_long">Wallet number is too long</string>
+    <string name="iqd_unit">IQD</string>
+</resources>
