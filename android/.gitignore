@@ -1,0 +1,15 @@
+gradle-wrapper.jar
+/.gradle
+/captures/
+/gradlew
+/gradlew.bat
+/local.properties
+GeneratedPluginRegistrant.java
+.cxx/
+
+# Never commit a real signing key.
+key.properties
+**/*.keystore
+**/*.jks
+# Shared preview key, see app/build.gradle.kts.
+!/app/debug.keystore
