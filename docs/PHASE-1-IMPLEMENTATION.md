@@ -43,6 +43,11 @@
 `arena/**` أو `main`، أو يدوياً من Actions. المخرج:
 `WASLAYN-Phase1-debug.apk` (Artifact: `WASLAYN-Phase1-debug-APK`).
 
+**نتيجة أول بناء ناجح:** التشغيل `51416246605` (23 كانون الأول 2026) —
+اختبارات الوحدة ناجحة، وبناء Debug ناجح، والـ Artifact مرفوع
+بحجم 17,664,412 بايت. التحميل: Actions → Build Phase 1 Debug APK →
+Artifacts → WASLAYN-Phase1-debug-APK.
+
 ## الخطوة التالية (غير منفَّذة)
 
 لا انتقال تلقائياً للمرحلة الثانية. الانتقال يحتاج طلباً صريحاً منفصلاً
