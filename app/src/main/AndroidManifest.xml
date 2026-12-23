@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   WASLAYN / Wallet-IQD — production client.
-  Talks only to the Cloudflare Workers API (Supabase-backed). No Firebase,
+  Talks only to the Cloudflare Workers API (D1 + R2 + Durable Objects). No Firebase,
   no analytics, no admin surface. Uploads use the system photo picker.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
