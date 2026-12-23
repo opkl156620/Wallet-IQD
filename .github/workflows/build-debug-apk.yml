@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   build:
@@ -55,6 +56,27 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee gradle-build.log
+
+      - name: Open diagnostics issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Commit: $GITHUB_SHA"
+            echo ""
+            echo "### gradle-test.log (tail)"
+            echo '```'
+            tail -n 200 gradle-test.log 2>/dev/null || echo "(no test log)"
+            echo '```'
+            echo ""
+            echo "### gradle-build.log (tail)"
+            echo '```'
+            tail -n 200 gradle-build.log 2>/dev/null || echo "(no build log)"
+            echo '```'
+          } > /tmp/diag-body.md
+          gh issue create --title "CI failure diagnostics (run $GITHUB_RUN_ID)" --body-file /tmp/diag-body.md || true
 
       - name: Upload failure diagnostics
         if: failure()
