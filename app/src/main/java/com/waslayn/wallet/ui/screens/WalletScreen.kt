@@ -71,9 +71,9 @@ fun WalletScreen(
                     val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null) {
                         value = QrUtil.encode(info.qr_payload)
                     }
-                    if (bitmap != null) {
+                    bitmap?.let { bmp ->
                         Image(
-                            bitmap = bitmap.asImageBitmap(),
+                            bitmap = bmp.asImageBitmap(),
                             contentDescription = rememberL("رمز QR لرقم المحفظة", "Wallet QR code"),
                             modifier = Modifier
                                 .size(220.dp)

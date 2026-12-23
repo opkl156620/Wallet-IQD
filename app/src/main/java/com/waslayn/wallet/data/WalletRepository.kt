@@ -177,7 +177,7 @@ class WalletRepository @Inject constructor(
         val file = resolver.openInputStream(uri) ?: throw IllegalStateException("Cannot open file")
         val bytes = file.use { it.readBytes() }
         val mime = resolver.getType(uri) ?: "image/jpeg"
-        val body = bytes.asRequestBody(mime.toMediaTypeOrNull())
+        val body = bytes.toRequestBody(mime.toMediaTypeOrNull())
         return MultipartBody.Part.createFormData(name, "upload", body)
     }
 }

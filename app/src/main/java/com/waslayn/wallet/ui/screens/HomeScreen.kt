@@ -1,6 +1,6 @@
 package com.waslayn.wallet.ui.screens
 
-import androidx.compose.animation.core.animateLongAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -205,7 +205,7 @@ private fun BalanceCard(
     hidden: Boolean,
     onToggleVisibility: () -> Unit,
 ) {
-    val animated = animateLongAsState(available, label = "balance")
+    val animated by animateFloatAsState(available.toFloat(), label = "balance")
     val dark = LocalIsDarkTheme.current
     Box(
         modifier = Modifier
@@ -238,7 +238,7 @@ private fun BalanceCard(
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    text = if (hidden) "••••••" else WalletFormat.formatIqd(animated.value),
+                    text = if (hidden) "••••••" else WalletFormat.formatIqd(animated.toLong()),
                     style = MaterialTheme.typography.displayLarge,
                     color = Color.White,
                 )
