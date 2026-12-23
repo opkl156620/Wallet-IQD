@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- W + arrow mark, redrawn from design/WASLAYN/Logos/mark.svg (solid fills for vector). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="809dp"
+    android:height="402dp"
+    android:viewportWidth="809"
+    android:viewportHeight="402">
+    <path
+        android:fillColor="#00CAA8"
+        android:pathData="M1,10.5 L170.5,10.5 L322,271.5 L407,256.5 L305.8,400.5 L231,400.5 Z" />
+    <path
+        android:fillColor="#1056FA"
+        android:pathData="M296,238 L407,78 L521,234 L615,93 L579,69 L807.5,0.5 L781.5,196 L736,162.5 L593.5,400.5 L504.5,400.5 L407,256.5 L316,282 Z" />
+</vector>

@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Waslayn.Splash" parent="android:Theme.NoTitleBar">
-        <item name="android:windowBackground">@android:color/black</item>
-        <item name="android:windowDrawStatusBarBackground">false</item>
-        <item name="android:windowDrawNavigationBarBackground">false</item>
+    <!-- Android 12+ splash (core-splashscreen). Navy background only, no second logo
+         drawn by the system. Parent is NoTitleBar so the theme also resolves on
+         API 26-30, where android:Theme.SplashScreen does not exist. -->
+    <style name="Theme.WaslaynAdmin.Splash" parent="android:Theme.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">@color/waslayn_navy</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_mark</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/waslayn_navy</item>
+        <item name="android:statusBarColor">@color/waslayn_navy</item>
+        <item name="android:navigationBarColor">@color/waslayn_navy</item>
+        <item name="android:windowBackground">@color/waslayn_navy</item>
     </style>
 </resources>

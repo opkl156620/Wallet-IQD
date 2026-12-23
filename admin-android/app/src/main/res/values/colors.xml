@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand samples taken from the approved A logo / WASLAYN palette sheet -->
+    <color name="waslayn_navy">#091124</color>
+    <color name="waslayn_navy_deep">#060D1F</color>
+    <color name="waslayn_teal">#00CAA8</color>
+    <color name="waslayn_mint">#6DFBD3</color>
+    <color name="waslayn_blue">#1056FA</color>
+    <color name="waslayn_blue_light">#A7BEFF</color>
+    <color name="waslayn_white">#FFFFFF</color>
+    <color name="waslayn_ink">#091124</color>
+    <color name="waslayn_bg_light">#F3F6FB</color>
+</resources>
