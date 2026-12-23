@@ -40,9 +40,6 @@ export async function requireOwner(c: Context<{ Bindings: Env }>): Promise<{ ema
   );
   if (!session || isExpired(str(session.expires_at))) throw forbidden("Admin session expired");
   if (str(session.role) !== "owner") throw forbidden("Owner access only");
-  if (str(session.email).toLowerCase() !== (c.env.OWNER_EMAIL ?? "").toLowerCase()) {
-    throw forbidden("Owner access only");
-  }
   const mfa = await first<{ enrolled: number }>(c.env.DB, "SELECT enrolled FROM owner_mfa WHERE user_id = ?", [str(session.user_id)]);
   if (!mfa || !bool(mfa.enrolled)) throw forbidden("MFA enrollment is required for admin actions");
   return { email: str(session.email), userId: str(session.user_id) };

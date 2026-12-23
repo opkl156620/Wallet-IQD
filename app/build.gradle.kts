@@ -19,7 +19,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Cloudflare Workers API base URL. Set via local.properties; the
         // app degrades gracefully (features unavailable) when unset.
-        buildConfigField("String", "API_BASE_URL", "\"${project.findProperty("apiBaseUrl") ?: ""}\"")
+        buildConfigField("String", "API_BASE_URL", "\"${(project.findProperty("apiBaseUrl") as String?) ?: System.getenv("API_BASE_URL") ?: ""}\"")
     }
 
     buildTypes {

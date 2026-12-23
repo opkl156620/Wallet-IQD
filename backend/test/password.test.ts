@@ -17,3 +17,14 @@ describe("password hashing", () => {
     expect(await hashToken(a)).not.toBe(a);
   });
 });
+
+import { timingSafeStringEqual } from "../src/lib/password";
+
+describe("timingSafeStringEqual", () => {
+  it("matches identical secrets and rejects different ones", () => {
+    expect(timingSafeStringEqual("s3cret-enrollment-value", "s3cret-enrollment-value")).toBe(true);
+    expect(timingSafeStringEqual("s3cret-enrollment-value", "s3cret-enrollment-valuX")).toBe(false);
+    expect(timingSafeStringEqual("short", "shorter-value")).toBe(false);
+    expect(timingSafeStringEqual("", "")).toBe(true);
+  });
+});

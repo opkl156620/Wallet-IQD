@@ -78,7 +78,7 @@ async function reviewKyc(c: Context<{ Bindings: Env }>, decision: "approve" | "r
   await run(
     c.env.DB,
     "UPDATE kyc_requests SET status = ?, reviewed_at = ?, reviewed_by = ?, rejection_reason = ? WHERE id = ?",
-    [newStatus, nowIso(), c.env.OWNER_EMAIL, reason || null, requestId],
+    [newStatus, nowIso(), (await requireOwner(c)).userId, reason || null, requestId],
   );
   await logAudit(c.env, null, `kyc.${decision}`, "kyc_request", requestId, { reason });
   if (decision === "approve") {
@@ -125,12 +125,12 @@ async function reviewDeposit(c: Context<{ Bindings: Env }>, decision: "approve" 
       if (error instanceof FinanceError) throw new ApiError(409, "INVALID_STATE", error.message);
       throw error;
     }
-    await run(c.env.DB, "UPDATE deposits SET reviewed_at = ?, reviewed_by = ? WHERE id = ?", [nowIso(), c.env.OWNER_EMAIL, deposit.id]);
+    await run(c.env.DB, "UPDATE deposits SET reviewed_at = ?, reviewed_by = ? WHERE id = ?", [nowIso(), (await requireOwner(c)).userId, deposit.id]);
   } else {
     await run(
       c.env.DB,
       "UPDATE deposits SET status = 'rejected', reviewed_at = ?, reviewed_by = ?, rejection_reason = ? WHERE id = ?",
-      [nowIso(), c.env.OWNER_EMAIL, reason || null, deposit.id],
+      [nowIso(), (await requireOwner(c)).userId, reason || null, deposit.id],
     );
   }
   await logAudit(c.env, null, `deposit.${decision}`, "deposit", deposit.id, { reason });
@@ -259,7 +259,6 @@ admin.patch("/users/:id", async (c) => {
   const body = await c.req.json().catch(() => null);
   const sets: string[] = [];
   const params: unknown[] = [];
-  if (["customer", "owner"].includes(body?.role)) { sets.push("role = ?"); params.push(body.role); }
   if (["pending_kyc", "verified", "rejected", "suspended"].includes(body?.status)) { sets.push("status = ?"); params.push(body.status); }
   if (typeof body?.is_activated === "boolean") { sets.push("is_activated = ?"); params.push(body.is_activated ? 1 : 0); }
   if (!sets.length) throw validationError("Nothing to update");

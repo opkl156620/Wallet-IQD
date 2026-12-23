@@ -24,8 +24,10 @@
 ## 2) النشر عبر Cloudflare Git Integration
 
 1. اربط المستودع في **Workers & Pages ← Create ← Pages/Workers ← Connect Git**.
-2. Root directory: `backend` · Build command: `npm ci` (أو فارغ) ·
-   Deploy command: `npx wrangler deploy`.
+2. Root directory: `backend` · Build command: `npm ci` ·
+   **Deploy command: `npm run deploy:full`** — هذا الأمر يطبّق هجرات D1
+   (`wrangler d1 migrations apply --remote`) **قبل** نشر الـ Worker. أمر
+   `npx wrangler deploy` وحده لا يطبّق الهجرات، فلا تستخدمه مباشرة.
 3. ربط D1: في إعدادات الـ Worker ← **Bindings ← D1 Database**، الاسم `DB` ومصدره
    `waslayn-db` (المعرّف أعلاه).
 4. ربط Durable Object: عند أول نشر ينشئ `wrangler deploy` الـ DO تلقائياً
@@ -35,21 +37,29 @@
 
 في **Workers & Pages ← waslayn-api ← Settings ← Variables and Secrets**:
 
-- `JWT_SECRET` (غير موثّق — يبقى فارغاً في الإصدار المجاني؛ التوكنات معتمدة على
-  جلسات D1 معتمدة تشفيرياً).
-- `OWNER_EMAIL` — بريد المالك فقط (يُستخدم للبوتستراب حساب المالك).
+- `OWNER_ENROLLMENT_SECRET` — سرّ تسجيل المالك **لمرة واحدة فقط**: أنشئه عشوائياً
+  عالي الإنتروبيا (32 بايت على الأقل) وفعّله كسرّ Worker عبر
+  `npx wrangler secret put OWNER_ENROLLMENT_SECRET` أو من لوحة Cloudflare.
+  لا تضعه في أي ملف أو محادثة، واحذفه بعد تسجيل المالك.
 - `FINANCIAL_OPERATIONS_ENABLED=false` — تبقى العمليات المالية معطّلة حتى التحقق
   الكامل.
 - `SITE_URL` — اختياري (رابط التطبيق).
 
-## 4) تفعيل حساب المالك + MFA
+## 4) تسجيل حساب المالك + MFA (مرة واحدة فقط)
 
-1. سجّل حساباً جديداً من تطبيق العميل بالبريد `OWNER_EMAIL` — يحصل تلقائياً على
-   دور `owner`.
-2. افتح **تطبيق الإدارة الأصلي** (`admin-android`) وادخل بالبريد وكلمة المرور.
-3. أكمل تفعيل **TOTP** (امسح رمز QR بتطبيق مصادقة)، ثم سجّل الدخول مجدداً مع
-   رمز التحقق — لا دخول بدون رمز بعد التفعيل.
-4. لا يوجد موقع إدارة ولا WebView — الإدارة من APK الأصلي فقط.
+المالك لا يُمنح بمعيار البريد أبداً. التسجيل يتم عبر سرّ Worker فقط:
+
+1. نفّذ `npx wrangler secret put OWNER_ENROLLMENT_SECRET` واكتب سراً عشوائياً
+   طويلاً (لا تشاركه مع أحد).
+2. أرسل طلباً من هاتفك (أو أداة HTTP) إلى
+   `POST /admin/auth/owner-enroll` بالحقول: `email`، `password` (12 حرفاً على
+   الأقل)، `full_name`، و`enrollment_secret`. الرد يضم `enrollment_token` ورمز
+   QR (TOTP).
+3. امسح رمز QR بتطبيق مصادقة، ثم أكّد عبر
+   `POST /admin/auth/owner-enroll/confirm` بالتوكن ورمز التحقق. بعد ذلك يُحذف
+   سرّ التسجيل من Cloudflare — إعادة استخدامه ترفض بـ 409.
+4. افتح **تطبيق الإدارة الأصلي** (`admin-android`) وسجّل الدخول بالبريد وكلمة
+   المرور ورمز TOTP. لا يوجد موقع إدارة ولا WebView.
 
 ## 5) بناء APKs
 

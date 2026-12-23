@@ -52,6 +52,19 @@ jobs:
           set -o pipefail
           ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon 2>&1 | tee gradle-test.log
 
+      - name: Validate API_BASE_URL secret
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: |
+          if [ -z "${API_BASE_URL}" ]; then
+            echo "::warning::API_BASE_URL secret is not set — APK will be built with backend unavailable (fail-safe)."
+            exit 0
+          fi
+          case "${API_BASE_URL}" in
+            https://*.workers.dev|https://*.workers.dev/) echo "API_BASE_URL OK: ${API_BASE_URL}" ;;
+            *) echo "::error::API_BASE_URL must be an https://*.workers.dev/ URL"; exit 1 ;;
+          esac
+
       - name: Build debug APK
         env:
           # Cloudflare workers.dev API base URL (repository secret).
@@ -112,6 +125,17 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/WASLAYN-debug.apk
           ls -lh dist/
+
+      - name: Verify API_BASE_URL is embedded in APK
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: |
+          if [ -z "${API_BASE_URL}" ]; then echo "Skipping embed check (secret unset)"; exit 0; fi
+          if unzip -p app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' | grep -a -F -q "${API_BASE_URL}"; then
+            echo "API_BASE_URL found in APK dex."
+          else
+            echo "::error::API_BASE_URL from the secret was NOT embedded in the APK."; exit 1
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

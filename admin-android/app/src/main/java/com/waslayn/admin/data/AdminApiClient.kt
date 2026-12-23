@@ -18,10 +18,7 @@ class AdminApiClient @Inject constructor(
     private val gson = GsonBuilder().serializeNulls().create()
 
     val api: AdminApiService by lazy {
-        require(BuildConfig.API_BASE_URL.isNotBlank()) {
-            "API_BASE_URL is not configured"
-        }
-        val base = if (BuildConfig.API_BASE_URL.endsWith("/")) BuildConfig.API_BASE_URL else BuildConfig.API_BASE_URL + "/"
+        val base = ApiConfig.normalize(BuildConfig.API_BASE_URL)
         Retrofit.Builder()
             .baseUrl(base)
             .client(

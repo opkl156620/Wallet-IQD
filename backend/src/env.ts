@@ -25,8 +25,14 @@ export interface Env {
   FILES?: R2Bucket;
   /** OPTIONAL Cloudflare Email Sending binding. */
   EMAIL?: EmailBinding;
-  /** Owner's email — sign-up with this email becomes the sole owner. */
-  OWNER_EMAIL: string;
+  /**
+   * ONE-TIME owner enrollment secret, set ONLY as a Cloudflare Worker secret
+   * (`npx wrangler secret put OWNER_ENROLLMENT_SECRET`). Never put it in
+   * wrangler.toml, Git, or chat. Ownership is granted exclusively through
+   * POST /admin/auth/owner-enroll (secret + mandatory TOTP), never by email
+   * matching. The secret is consumed on first use and should then be deleted.
+   */
+  OWNER_ENROLLMENT_SECRET?: string;
   /** Public site URL used in verification/reset emails (when email exists). */
   SITE_URL: string;
   /** "true" to allow real money movement. Default: disabled. */

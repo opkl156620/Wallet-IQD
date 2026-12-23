@@ -74,19 +74,18 @@ auth.post("/sign-up", async (c) => {
   if (existing) throw new ApiError(409, "VALIDATION_ERROR", "An account with this email already exists");
 
   const userId = newId();
-  // Owner bootstrap: the configured OWNER_EMAIL is the sole owner account.
-  // The owner is trusted by email configuration (not by any client flag) and
-  // still requires a password + TOTP MFA for admin access.
-  const isOwner = c.env.OWNER_EMAIL && email === c.env.OWNER_EMAIL.toLowerCase();
+  // Sign-up NEVER grants owner privileges. The single owner is created only
+  // through POST /admin/auth/owner-enroll (Worker secret + mandatory TOTP).
+  // Email matching is never a privilege signal.
   await run(
     c.env.DB,
-    "INSERT INTO users (id, email, password_hash, full_name, role, status, email_verified, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'pending_kyc', ?, ?, ?)",
-    [userId, email, await hashSecret(password), fullName, isOwner ? "owner" : "customer", isOwner ? 1 : 0, nowIso(), nowIso()],
+    "INSERT INTO users (id, email, password_hash, full_name, role, status, email_verified, created_at, updated_at) VALUES (?, ?, ?, ?, 'customer', 'pending_kyc', 0, ?, ?)",
+    [userId, email, await hashSecret(password), fullName, nowIso(), nowIso()],
   );
   await sendVerificationEmail(c.env, userId, email);
   await logAudit(c.env, userId, "auth.sign_up", "user", userId, {});
   // No session until the email is confirmed.
-  return c.json({ user_id: userId, session: null, email_confirmation_required: !isOwner });
+  return c.json({ user_id: userId, session: null, email_confirmation_required: true });
 });
 
 auth.post("/verify-email", async (c) => {

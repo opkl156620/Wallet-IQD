@@ -16,12 +16,15 @@ APP_ENV = "production"
 FINANCIAL_OPERATIONS_ENABLED = "false"
 KYC_ENABLED = "true"
 REGISTRATION_ENABLED = "true"
-# Owner identity: this email becomes the sole owner account at sign-up.
-OWNER_EMAIL = "owner@example.com"
+# NOTE: there is intentionally NO owner email / placeholder credential here.
+# The single owner is enrolled once via a Worker secret:
+#   npx wrangler secret put OWNER_ENROLLMENT_SECRET
+# then POST /admin/auth/owner-enroll (secret + TOTP). See docs/SETUP-AR.md.
 SITE_URL = "https://waslayn-api.workers.dev"
 
-# D1 database (pre-created). Migrations run automatically on deploy via
-# `wrangler d1 migrations apply waslayn-db` (GitHub Actions) or Git builds.
+# D1 database (pre-created). Migrations MUST run before `wrangler deploy`:
+# use `npm run deploy:full` (runs `wrangler d1 migrations apply --remote`
+# first) in Cloudflare Git integration, or deploy-backend.yml in Actions.
 [[d1_databases]]
 binding = "DB"
 database_name = "waslayn-db"

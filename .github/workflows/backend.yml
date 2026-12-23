@@ -28,6 +28,10 @@ jobs:
       - name: Unit tests
         working-directory: backend
         run: npx vitest run
+      - name: Validate D1 migrations (local, throwaway DB)
+        working-directory: backend
+        run: npx wrangler d1 migrations apply waslayn-db --local
+
       - name: Wrangler dry-run
         working-directory: backend
         run: npx wrangler deploy --dry-run

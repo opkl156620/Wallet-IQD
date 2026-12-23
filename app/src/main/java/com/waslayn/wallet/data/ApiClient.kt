@@ -51,14 +51,7 @@ class ApiClient @Inject constructor(
     }
 
     val api: ApiService by lazy {
-        require(BuildConfig.API_BASE_URL.isNotBlank()) {
-            "API_BASE_URL is not configured — backend unavailable"
-        }
-        val base = if (BuildConfig.API_BASE_URL.endsWith("/")) {
-            BuildConfig.API_BASE_URL
-        } else {
-            BuildConfig.API_BASE_URL + "/"
-        }
+        val base = ApiConfig.normalize(BuildConfig.API_BASE_URL)
         Retrofit.Builder()
             .baseUrl(base)
             .client(OkHttpClient.Builder()
@@ -74,10 +67,11 @@ class ApiClient @Inject constructor(
     private fun tryRefresh(): Boolean {
         val refresh = sessionStore.refreshToken() ?: return false
         return try {
+            val base = ApiConfig.normalize(BuildConfig.API_BASE_URL).trimEnd('/')
             val body = gson.toJson(mapOf("refresh_token" to refresh))
                 .toRequestBody("application/json".toMediaType())
             val request = Request.Builder()
-                .url(BuildConfig.API_BASE_URL.trimEnd('/') + "/auth/refresh")
+                .url(base + "/auth/refresh")
                 .post(body)
                 .build()
             plainClient.newCall(request).execute().use { response ->

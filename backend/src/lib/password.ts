@@ -86,3 +86,17 @@ export function isoPlusSeconds(seconds: number): string {
 export function isExpired(iso: string): boolean {
   return Date.parse(iso) <= Date.now();
 }
+
+/**
+ * Constant-time string comparison for high-entropy secrets (owner enrollment).
+ * Avoids leaking length/prefix via early-exit timing; returns false on
+ * length mismatch (length itself is not secret for a random token).
+ */
+export function timingSafeStringEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
