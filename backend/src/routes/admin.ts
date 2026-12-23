@@ -1,9 +1,11 @@
 import { Hono, type Context } from "hono";
 import type { Env } from "../env";
 import { requireOwner } from "../lib/auth";
-import { createAdminClient } from "../lib/supabase";
+import { first, num, query, run, bool } from "../lib/d1";
 import { ApiError, featureDisabled, validationError } from "../lib/errors";
+import { approveDeposit, issueWallet, settleWithdrawal, startWithdrawalPayout, FinanceError } from "../lib/finance";
 import { isFinancialEnabled, logAudit } from "../lib/index";
+import { newId, nowIso } from "../lib/password";
 
 const admin = new Hono<{ Bindings: Env }>();
 
@@ -13,109 +15,76 @@ admin.use("*", async (c, next) => {
 });
 
 admin.get("/dashboard", async (c) => {
-  const adminClient = createAdminClient(c.env);
-  const [wallets, pendingKyc, pendingDeposits, pendingWithdrawals, ops] = await Promise.all([
-    adminClient.from("wallets").select("available, reserved"),
-    adminClient.from("kyc_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
-    adminClient.from("deposits").select("id", { count: "exact", head: true }).eq("status", "pending_review"),
-    adminClient.from("withdrawals").select("id", { count: "exact", head: true }).in("status", ["held", "pending_payout"]),
-    adminClient.from("operations").select("amount", { count: "exact", head: true }).eq("status", "completed"),
-  ]);
-  const walletRows = wallets.data ?? [];
-  const totalAvailable = walletRows.reduce((s, w) => s + Number(w.available ?? 0), 0);
-  const totalReserved = walletRows.reduce((s, w) => s + Number(w.reserved ?? 0), 0);
-  const { data: ledgerSum } = await adminClient
-    .from("ledger_entries")
-    .select("debit, credit");
-  const debitSum = (ledgerSum ?? []).reduce((s, e) => s + Number(e.debit ?? 0), 0);
-  const creditSum = (ledgerSum ?? []).reduce((s, e) => s + Number(e.credit ?? 0), 0);
+  const walletRows = await query<Record<string, unknown>>(c.env.DB, "SELECT available, reserved FROM wallets");
+  const totalAvailable = walletRows.reduce((s, w) => s + num(w.available), 0);
+  const totalReserved = walletRows.reduce((s, w) => s + num(w.reserved), 0);
+  const count = async (sql: string) => Number((await first<{ n: number }>(c.env.DB, sql))?.n ?? 0);
+  const entries = await query<Record<string, unknown>>(c.env.DB, "SELECT debit, credit FROM ledger_entries");
+  const debitSum = entries.reduce((s, e) => s + num(e.debit), 0);
+  const creditSum = entries.reduce((s, e) => s + num(e.credit), 0);
   return c.json({
     financial_enabled: isFinancialEnabled(c.env),
     wallets: { count: walletRows.length, total_available: totalAvailable, total_reserved: totalReserved },
     queues: {
-      pending_kyc: pendingKyc.count ?? 0,
-      pending_deposits: pendingDeposits.count ?? 0,
-      pending_withdrawals: pendingWithdrawals.count ?? 0,
+      pending_kyc: await count("SELECT COUNT(*) AS n FROM kyc_requests WHERE status = 'pending'"),
+      pending_deposits: await count("SELECT COUNT(*) AS n FROM deposits WHERE status = 'pending_review'"),
+      pending_withdrawals: await count("SELECT COUNT(*) AS n FROM withdrawals WHERE status IN ('held', 'payout_in_progress')"),
     },
-    completed_operations: ops.count ?? 0,
+    completed_operations: await count("SELECT COUNT(*) AS n FROM operations WHERE status = 'completed'"),
     ledger_balanced: debitSum === creditSum,
     ledger_debits: debitSum,
     ledger_credits: creditSum,
   });
 });
 
-// ---- KYC review ----
+// ---- KYC ----
 admin.get("/kyc/queue", async (c) => {
-  const adminClient = createAdminClient(c.env);
-  const { data } = await adminClient
-    .from("kyc_requests")
-    .select("id, user_id, status, submitted_at, created_at, profiles!inner(email, full_name)")
-    .in("status", ["pending", "under_review"])
-    .order("created_at");
-  return c.json({ requests: data ?? [] });
+  const rows = await query(
+    c.env.DB,
+    "SELECT k.id, k.user_id, k.status, k.submitted_at, k.created_at, u.email, u.full_name FROM kyc_requests k JOIN users u ON u.id = k.user_id WHERE k.status IN ('pending', 'under_review') ORDER BY k.created_at",
+  );
+  return c.json({ requests: rows.map((r) => ({ ...r, profiles: { email: r.email, full_name: r.full_name } })) });
 });
 
 admin.get("/kyc/:id", async (c) => {
-  const adminClient = createAdminClient(c.env);
-  const { data: request } = await adminClient
-    .from("kyc_requests")
-    .select("*")
-    .eq("id", c.req.param("id"))
-    .maybeSingle();
+  const request = await first<Record<string, unknown>>(c.env.DB, "SELECT * FROM kyc_requests WHERE id = ?", [c.req.param("id")]);
   if (!request) throw new ApiError(404, "NOT_FOUND", "KYC request not found");
-  const { data: docs } = await adminClient
-    .from("kyc_documents")
-    .select("id, kind, mime_type, created_at")
-    .eq("user_id", request.user_id);
-  return c.json({ request, documents: docs ?? [] });
+  const docs = await query(c.env.DB, "SELECT id, kind, mime_type, created_at FROM kyc_documents WHERE user_id = ?", [String(request.user_id)]);
+  return c.json({ request, documents: docs });
 });
 
-/** Short-lived signed URLs for private KYC images (owner review only). */
-admin.get("/kyc/:id/documents/:docId/signed-url", async (c) => {
-  const adminClient = createAdminClient(c.env);
-  const { data: doc } = await adminClient
-    .from("kyc_documents")
-    .select("storage_path")
-    .eq("id", c.req.param("docId"))
-    .maybeSingle();
+/** Owner-only streaming of a private R2 KYC image (never a public URL). */
+admin.get("/kyc/:id/documents/:docId/file", async (c) => {
+  const doc = await first<{ storage_path: string; mime_type: string }>(
+    c.env.DB, "SELECT storage_path, mime_type FROM kyc_documents WHERE id = ?", [c.req.param("docId")],
+  );
   if (!doc) throw new ApiError(404, "NOT_FOUND", "Document not found");
-  const { data, error } = await adminClient.storage
-    .from("kyc-documents")
-    .createSignedUrl(doc.storage_path, 300);
-  if (error || !data) throw new Error(error?.message ?? "signed URL failed");
-  return c.json({ url: data.signedUrl, expires_in: 300 });
+  const object = await c.env.FILES.get(doc.storage_path);
+  if (!object) throw new ApiError(404, "NOT_FOUND", "File not found");
+  return new Response(object.body, {
+    headers: { "Content-Type": doc.mime_type, "Cache-Control": "private, no-store" },
+  });
 });
 
-async function reviewKyc(c: Context<{ Bindings: Env }>,
-  decision: "approve" | "reject" | "request_correction",
-) {
-  const { user } = await requireOwner(c);
+async function reviewKyc(c: Context<{ Bindings: Env }>, decision: "approve" | "reject" | "request_correction") {
   const body = await c.req.json().catch(() => null);
   const requestId = c.req.param("id") ?? "";
-  const reason: string = typeof body?.reason === "string" ? body.reason.trim() : "";
+  const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
   if (decision !== "approve" && !reason) throw validationError("A reason is required");
-  const adminClient = createAdminClient(c.env);
-  const { data: request } = await adminClient
-    .from("kyc_requests")
-    .select("id, user_id, status")
-    .eq("id", requestId)
-    .maybeSingle();
+  const request = await first<{ id: string; user_id: string; status: string }>(c.env.DB, "SELECT * FROM kyc_requests WHERE id = ?", [requestId]);
   if (!request || request.status !== "pending") throw new ApiError(409, "INVALID_STATE", "Request is not pending");
   const newStatus = decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "correction_requested";
-  await adminClient.from("kyc_requests").update({
-    status: newStatus,
-    reviewed_at: new Date().toISOString(),
-    reviewed_by: user.id,
-    rejection_reason: reason || null,
-  }).eq("id", requestId);
-  await logAudit(c.env, user.id, `kyc.${decision}`, "kyc_request", requestId, { reason });
+  await run(
+    c.env.DB,
+    "UPDATE kyc_requests SET status = ?, reviewed_at = ?, reviewed_by = ?, rejection_reason = ? WHERE id = ?",
+    [newStatus, nowIso(), c.env.OWNER_EMAIL, reason || null, requestId],
+  );
+  await logAudit(c.env, null, `kyc.${decision}`, "kyc_request", requestId, { reason });
   if (decision === "approve") {
-    // Issue exactly one wallet, zeroed, via RPC (idempotent).
-    const { error } = await adminClient.rpc("issue_wallet", { p_user_id: request.user_id });
-    if (error) throw new Error(error.message);
-    await adminClient.from("profiles").update({ status: "verified" }).eq("id", request.user_id);
+    await issueWallet(c.env.DB, request.user_id);
+    await run(c.env.DB, "UPDATE users SET status = 'verified', updated_at = ? WHERE id = ?", [nowIso(), request.user_id]);
   } else if (decision === "reject") {
-    await adminClient.from("profiles").update({ status: "rejected" }).eq("id", request.user_id);
+    await run(c.env.DB, "UPDATE users SET status = 'rejected', updated_at = ? WHERE id = ?", [nowIso(), request.user_id]);
   }
   return c.json({ ok: true, status: newStatus });
 }
@@ -126,38 +95,43 @@ admin.post("/kyc/:id/request-correction", (c) => reviewKyc(c, "request_correctio
 
 // ---- Deposits ----
 admin.get("/deposits/queue", async (c) => {
-  const adminClient = createAdminClient(c.env);
-  const { data } = await adminClient
-    .from("deposits")
-    .select("id, user_id, amount, status, reference, proof_path, created_at, profiles!inner(email, full_name)")
-    .eq("status", "pending_review")
-    .order("created_at");
-  return c.json({ deposits: data ?? [] });
+  const rows = await query(
+    c.env.DB,
+    "SELECT d.id, d.user_id, d.amount, d.status, d.reference, d.proof_path, d.created_at, u.email, u.full_name FROM deposits d JOIN users u ON u.id = d.user_id WHERE d.status = 'pending_review' ORDER BY d.created_at",
+  );
+  return c.json({ deposits: rows.map((r) => ({ ...r, profiles: { email: r.email, full_name: r.full_name } })) });
+});
+
+admin.get("/deposits/:id/proof", async (c) => {
+  const deposit = await first<{ proof_path: string | null }>(c.env.DB, "SELECT proof_path FROM deposits WHERE id = ?", [c.req.param("id")]);
+  if (!deposit?.proof_path) throw new ApiError(404, "NOT_FOUND", "Proof not found");
+  const object = await c.env.FILES.get(deposit.proof_path);
+  if (!object) throw new ApiError(404, "NOT_FOUND", "Proof file not found");
+  return new Response(object.body, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" } });
 });
 
 async function reviewDeposit(c: Context<{ Bindings: Env }>, decision: "approve" | "reject") {
-  const { user } = await requireOwner(c);
   if (decision === "approve" && !isFinancialEnabled(c.env)) throw featureDisabled("Deposits are not enabled yet");
   const body = await c.req.json().catch(() => null);
-  const reason: string = typeof body?.reason === "string" ? body.reason.trim() : "";
-  const adminClient = createAdminClient(c.env);
-  const { data: deposit } = await adminClient
-    .from("deposits")
-    .select("id, user_id, amount, status")
-    .eq("id", c.req.param("id"))
-    .maybeSingle();
+  const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
+  const deposit = await first<{ id: string; user_id: string; amount: number; status: string }>(c.env.DB, "SELECT * FROM deposits WHERE id = ?", [c.req.param("id")]);
   if (!deposit || deposit.status !== "pending_review") throw new ApiError(409, "INVALID_STATE", "Deposit is not pending review");
   if (decision === "approve") {
-    const { error } = await adminClient.rpc("approve_deposit", {
-      p_deposit_id: deposit.id,
-      p_owner_id: user.id,
-    });
-    if (error) throw new Error(error.message);
-    await adminClient.from("deposits").update({ status: "approved", reviewed_at: new Date().toISOString(), reviewed_by: user.id }).eq("id", deposit.id);
+    try {
+      await approveDeposit(c.env.DB, deposit.id);
+    } catch (error) {
+      if (error instanceof FinanceError) throw new ApiError(409, "INVALID_STATE", error.message);
+      throw error;
+    }
+    await run(c.env.DB, "UPDATE deposits SET reviewed_at = ?, reviewed_by = ? WHERE id = ?", [nowIso(), c.env.OWNER_EMAIL, deposit.id]);
   } else {
-    await adminClient.from("deposits").update({ status: "rejected", reviewed_at: new Date().toISOString(), reviewed_by: user.id, rejection_reason: reason || null }).eq("id", deposit.id);
+    await run(
+      c.env.DB,
+      "UPDATE deposits SET status = 'rejected', reviewed_at = ?, reviewed_by = ?, rejection_reason = ? WHERE id = ?",
+      [nowIso(), c.env.OWNER_EMAIL, reason || null, deposit.id],
+    );
   }
-  await logAudit(c.env, user.id, `deposit.${decision}`, "deposit", deposit.id, { reason });
+  await logAudit(c.env, null, `deposit.${decision}`, "deposit", deposit.id, { reason });
   return c.json({ ok: true, status: decision === "approve" ? "approved" : "rejected" });
 }
 
@@ -166,148 +140,151 @@ admin.post("/deposits/:id/reject", (c) => reviewDeposit(c, "reject"));
 
 // ---- Withdrawals ----
 admin.get("/withdrawals/queue", async (c) => {
-  const adminClient = createAdminClient(c.env);
-  const { data } = await adminClient
-    .from("withdrawals")
-    .select("id, user_id, amount, fee, destination, status, created_at, profiles!inner(email, full_name)")
-    .in("status", ["held", "pending_payout"])
-    .order("created_at");
-  return c.json({ withdrawals: data ?? [] });
+  const rows = await query(
+    c.env.DB,
+    "SELECT w.id, w.user_id, w.amount, w.fee, w.destination, w.status, w.created_at, u.email, u.full_name FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE w.status IN ('held', 'payout_in_progress') ORDER BY w.created_at",
+  );
+  return c.json({ withdrawals: rows.map((r) => ({ ...r, profiles: { email: r.email, full_name: r.full_name } })) });
 });
 
 admin.post("/withdrawals/:id/start-payout", async (c) => {
-  const { user } = await requireOwner(c);
   if (!isFinancialEnabled(c.env)) throw featureDisabled("Withdrawals are not enabled yet");
-  const adminClient = createAdminClient(c.env);
-  const { error } = await adminClient.rpc("start_withdrawal_payout", { p_withdrawal_id: c.req.param("id") });
-  if (error) throw new ApiError(409, "INVALID_STATE", error.message);
-  await logAudit(c.env, user.id, "withdrawal.payout_started", "withdrawal", c.req.param("id"), {});
+  try {
+    await startWithdrawalPayout(c.env.DB, c.req.param("id"));
+  } catch (error) {
+    if (error instanceof FinanceError) throw new ApiError(409, "INVALID_STATE", error.message);
+    throw error;
+  }
+  await logAudit(c.env, null, "withdrawal.payout_started", "withdrawal", c.req.param("id"), {});
   return c.json({ ok: true, status: "payout_in_progress" });
 });
 
 admin.post("/withdrawals/:id/settle", async (c) => {
-  const { user } = await requireOwner(c);
   const body = await c.req.json().catch(() => null);
-  const outcome = body?.outcome;
-  if (outcome !== "success" && outcome !== "failed") throw validationError("outcome must be success or failed");
-  const adminClient = createAdminClient(c.env);
-  const { error } = await adminClient.rpc("settle_withdrawal", {
-    p_withdrawal_id: c.req.param("id"),
-    p_outcome: outcome,
-    p_owner_id: user.id,
-  });
-  if (error) throw new ApiError(409, "INVALID_STATE", error.message);
-  await logAudit(c.env, user.id, `withdrawal.settle_${outcome}`, "withdrawal", c.req.param("id"), {});
-  return c.json({ ok: true, status: outcome === "success" ? "settled" : "failed_released" });
+  if (body?.outcome !== "success" && body?.outcome !== "failed") throw validationError("outcome must be success or failed");
+  try {
+    await settleWithdrawal(c.env.DB, c.req.param("id"), body.outcome);
+  } catch (error) {
+    if (error instanceof FinanceError) throw new ApiError(409, "INVALID_STATE", error.message);
+    throw error;
+  }
+  await logAudit(c.env, null, `withdrawal.settle_${body.outcome}`, "withdrawal", c.req.param("id"), {});
+  return c.json({ ok: true, status: body.outcome === "success" ? "settled" : "failed_released" });
 });
 
 // ---- Products / channels / fees ----
 admin.get("/products", async (c) => {
-  const adminClient = createAdminClient(c.env);
-  const { data } = await adminClient.from("products").select("*").order("sort_order");
-  return c.json({ products: data ?? [] });
+  return c.json({ products: await query(c.env.DB, "SELECT * FROM products ORDER BY sort_order") });
 });
 
 admin.post("/products", async (c) => {
-  const { user } = await requireOwner(c);
   const body = await c.req.json().catch(() => null);
   if (!body?.title_ar || !body?.title_en || typeof body?.price !== "number" || body.price <= 0) {
     throw validationError("title_ar, title_en and a positive price are required");
   }
-  const adminClient = createAdminClient(c.env);
-  const { data, error } = await adminClient.from("products").insert({
-    title_ar: body.title_ar,
-    title_en: body.title_en,
-    type: body.type === "manual_service" ? "manual_service" : "code",
-    price: body.price,
-    currency: "IQD",
-    category: body.category ?? null,
-    description_ar: body.description_ar ?? null,
-    description_en: body.description_en ?? null,
-    max_per_order: body.max_per_order ?? null,
-    is_active: body.is_active !== false,
-  }).select("*").single();
-  if (error) throw new Error(error.message);
-  await logAudit(c.env, user.id, "product.created", "product", data.id, {});
-  return c.json({ product: data });
+  const id = newId();
+  await run(
+    c.env.DB,
+    "INSERT INTO products (id, title_ar, title_en, type, price, currency, category, description_ar, description_en, max_per_order, is_active, sort_order, created_at) VALUES (?, ?, ?, ?, ?, 'IQD', ?, ?, ?, ?, ?, 0, ?)",
+    [id, body.title_ar, body.title_en, body.type === "manual_service" ? "manual_service" : "code", body.price, body.category ?? null, body.description_ar ?? null, body.description_en ?? null, body.max_per_order ?? null, body.is_active !== false ? 1 : 0, nowIso()],
+  );
+  await logAudit(c.env, null, "product.created", "product", id, {});
+  return c.json({ product: { id } });
 });
 
 admin.patch("/products/:id", async (c) => {
-  const { user } = await requireOwner(c);
   const body = await c.req.json().catch(() => null);
-  const patch: Record<string, unknown> = {};
-  if (typeof body?.title_ar === "string") patch.title_ar = body.title_ar;
-  if (typeof body?.title_en === "string") patch.title_en = body.title_en;
-  if (typeof body?.price === "number" && body.price > 0) patch.price = body.price;
-  if (typeof body?.is_active === "boolean") patch.is_active = body.is_active;
-  if (typeof body?.max_per_order === "number") patch.max_per_order = body.max_per_order;
-  if (Object.keys(patch).length === 0) throw validationError("Nothing to update");
-  const adminClient = createAdminClient(c.env);
-  const { data, error } = await adminClient.from("products").update(patch).eq("id", c.req.param("id")).select("*").single();
-  if (error) throw new Error(error.message);
-  await logAudit(c.env, user.id, "product.updated", "product", data.id, { patch });
-  return c.json({ product: data });
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  if (typeof body?.title_ar === "string") { sets.push("title_ar = ?"); params.push(body.title_ar); }
+  if (typeof body?.title_en === "string") { sets.push("title_en = ?"); params.push(body.title_en); }
+  if (typeof body?.price === "number" && body.price > 0) { sets.push("price = ?"); params.push(body.price); }
+  if (typeof body?.is_active === "boolean") { sets.push("is_active = ?"); params.push(body.is_active ? 1 : 0); }
+  if (typeof body?.max_per_order === "number") { sets.push("max_per_order = ?"); params.push(body.max_per_order); }
+  if (!sets.length) throw validationError("Nothing to update");
+  params.push(c.req.param("id"));
+  await run(c.env.DB, `UPDATE products SET ${sets.join(", ")} WHERE id = ?`, params);
+  await logAudit(c.env, null, "product.updated", "product", c.req.param("id"), {});
+  return c.json({ ok: true });
 });
 
 admin.get("/channels", async (c) => {
-  const adminClient = createAdminClient(c.env);
-  const { data } = await adminClient.from("channels").select("*").order("sort_order");
-  return c.json({ channels: data ?? [] });
+  return c.json({ channels: await query(c.env.DB, "SELECT * FROM channels ORDER BY sort_order") });
 });
 
 admin.patch("/channels/:id", async (c) => {
-  const { user } = await requireOwner(c);
   const body = await c.req.json().catch(() => null);
-  const patch: Record<string, unknown> = {};
-  if (typeof body?.is_enabled === "boolean") patch.is_enabled = body.is_enabled;
-  if (typeof body?.min_amount === "number") patch.min_amount = body.min_amount;
-  if (typeof body?.max_amount === "number") patch.max_amount = body.max_amount;
-  if (typeof body?.instructions === "string") patch.instructions = body.instructions;
-  if (Object.keys(patch).length === 0) throw validationError("Nothing to update");
-  const adminClient = createAdminClient(c.env);
-  const { data, error } = await adminClient.from("channels").update(patch).eq("id", c.req.param("id")).select("*").single();
-  if (error) throw new Error(error.message);
-  await logAudit(c.env, user.id, "channel.updated", "channel", data.id, { patch });
-  return c.json({ channel: data });
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  if (typeof body?.is_enabled === "boolean") { sets.push("is_enabled = ?"); params.push(body.is_enabled ? 1 : 0); }
+  if (typeof body?.min_amount === "number") { sets.push("min_amount = ?"); params.push(body.min_amount); }
+  if (typeof body?.max_amount === "number") { sets.push("max_amount = ?"); params.push(body.max_amount); }
+  if (typeof body?.instructions === "string") { sets.push("instructions = ?"); params.push(body.instructions); }
+  if (!sets.length) throw validationError("Nothing to update");
+  params.push(c.req.param("id"));
+  await run(c.env.DB, `UPDATE channels SET ${sets.join(", ")} WHERE id = ?`, params);
+  await logAudit(c.env, null, "channel.updated", "channel", c.req.param("id"), {});
+  return c.json({ ok: true });
 });
 
 admin.get("/fees", async (c) => {
-  const adminClient = createAdminClient(c.env);
-  const { data } = await adminClient.from("fee_rules").select("*").order("created_at", { ascending: false });
-  return c.json({ fees: data ?? [] });
+  return c.json({ fees: await query(c.env.DB, "SELECT * FROM fee_rules ORDER BY created_at DESC") });
 });
 
 admin.post("/fees", async (c) => {
-  const { user } = await requireOwner(c);
   const body = await c.req.json().catch(() => null);
-  const kind = body?.kind;
-  if (!body?.service || !["zero", "fixed", "percent"].includes(kind)) throw validationError("service and a valid kind are required");
-  const adminClient = createAdminClient(c.env);
-  const { data, error } = await adminClient.from("fee_rules").insert({
-    service: body.service,
-    kind,
-    fixed_amount: body.fixed_amount ?? null,
-    percent: body.percent ?? null,
-    is_active: true,
-  }).select("*").single();
-  if (error) throw new Error(error.message);
-  await logAudit(c.env, user.id, "fee.created", "fee_rule", data.id, {});
-  return c.json({ fee: data });
+  if (!body?.service || !["zero", "fixed", "percent"].includes(body.kind)) throw validationError("service and a valid kind are required");
+  const id = newId();
+  await run(
+    c.env.DB,
+    "INSERT INTO fee_rules (id, service, kind, fixed_amount, percent, is_active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)",
+    [id, body.service, body.kind, body.fixed_amount ?? null, body.percent ?? null, nowIso()],
+  );
+  await logAudit(c.env, null, "fee.created", "fee_rule", id, {});
+  return c.json({ fee: { id } });
+});
+
+// ---- Users (owner administration) ----
+admin.get("/users", async (c) => {
+  const rows = await query(
+    c.env.DB,
+    "SELECT id, email, full_name, role, status, wallet_number, is_activated, created_at FROM users ORDER BY created_at DESC LIMIT 100",
+  );
+  return c.json({ users: rows });
+});
+
+admin.patch("/users/:id", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  if (["customer", "owner"].includes(body?.role)) { sets.push("role = ?"); params.push(body.role); }
+  if (["pending_kyc", "verified", "rejected", "suspended"].includes(body?.status)) { sets.push("status = ?"); params.push(body.status); }
+  if (typeof body?.is_activated === "boolean") { sets.push("is_activated = ?"); params.push(body.is_activated ? 1 : 0); }
+  if (!sets.length) throw validationError("Nothing to update");
+  params.push(c.req.param("id"));
+  await run(c.env.DB, `UPDATE users SET ${sets.join(", ")}, updated_at = ? WHERE id = ?`, [...params.slice(0, -1), nowIso(), params[params.length - 1]]);
+  await logAudit(c.env, null, "user.updated", "user", c.req.param("id"), {});
+  return c.json({ ok: true });
+});
+
+/** Owner-only: verify an email without a link (fallback if email is unconfigured). */
+admin.post("/users/:id/verify-email", async (c) => {
+  await run(c.env.DB, "UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?", [nowIso(), c.req.param("id")]);
+  await logAudit(c.env, null, "user.email_verified_by_owner", "user", c.req.param("id"), {});
+  return c.json({ ok: true });
 });
 
 // ---- Reports / audit / support ----
 admin.get("/reports/reconciliation", async (c) => {
-  const adminClient = createAdminClient(c.env);
-  const { data: wallets } = await adminClient.from("wallets").select("available, reserved");
-  const { data: entries } = await adminClient.from("ledger_entries").select("debit, credit, kind");
-  const rows = entries ?? [];
-  const debits = rows.reduce((s, e) => s + Number(e.debit ?? 0), 0);
-  const credits = rows.reduce((s, e) => s + Number(e.credit ?? 0), 0);
-  const walletTotal = (wallets ?? []).reduce((s, w) => s + Number(w.available ?? 0) + Number(w.reserved ?? 0), 0);
+  const wallets = await query<Record<string, unknown>>(c.env.DB, "SELECT available, reserved FROM wallets");
+  const entries = await query<Record<string, unknown>>(c.env.DB, "SELECT debit, credit FROM ledger_entries");
+  const walletTotal = wallets.reduce((s, w) => s + num(w.available) + num(w.reserved), 0);
+  const debits = entries.reduce((s, e) => s + num(e.debit), 0);
+  const credits = entries.reduce((s, e) => s + num(e.credit), 0);
   return c.json({
-    wallets_count: wallets?.length ?? 0,
+    wallets_count: wallets.length,
     wallet_total: walletTotal,
-    ledger_entries: rows.length,
+    ledger_entries: entries.length,
     ledger_debits: debits,
     ledger_credits: credits,
     ledger_balanced: debits === credits,
@@ -315,38 +292,37 @@ admin.get("/reports/reconciliation", async (c) => {
 });
 
 admin.get("/audit", async (c) => {
-  const adminClient = createAdminClient(c.env);
-  const { data } = await adminClient
-    .from("audit_log")
-    .select("id, actor_id, action, target_type, target_id, metadata, created_at")
-    .order("created_at", { ascending: false })
-    .limit(100);
-  return c.json({ audit: data ?? [] });
+  const rows = await query(
+    c.env.DB,
+    "SELECT id, actor_id, action, target_type, target_id, metadata, created_at FROM audit_log ORDER BY created_at DESC LIMIT 100",
+  );
+  return c.json({ audit: rows });
 });
 
 admin.get("/support/tickets", async (c) => {
-  const adminClient = createAdminClient(c.env);
-  const { data } = await adminClient
-    .from("support_tickets")
-    .select("id, user_id, title, category, status, created_at, updated_at")
-    .order("updated_at", { ascending: false })
-    .limit(100);
-  return c.json({ tickets: data ?? [] });
+  const rows = await query(
+    c.env.DB,
+    "SELECT id, user_id, title, category, status, created_at, updated_at FROM support_tickets ORDER BY updated_at DESC LIMIT 100",
+  );
+  return c.json({ tickets: rows });
 });
 
 admin.post("/support/tickets/:id/reply", async (c) => {
-  const { user } = await requireOwner(c);
   const body = await c.req.json().catch(() => null);
   const message = typeof body?.message === "string" ? body.message.trim() : "";
   if (!message) throw validationError("Message is required");
   if (/(password|pin|recovery code)/i.test(message)) {
     throw validationError("Support must never request passwords, PINs, or recovery codes");
   }
-  const adminClient = createAdminClient(c.env);
-  await adminClient.from("ticket_messages").insert({ ticket_id: c.req.param("id"), sender_id: user.id, body: message, is_owner_reply: true });
-  await adminClient.from("support_tickets").update({ status: "answered", updated_at: new Date().toISOString() }).eq("id", c.req.param("id"));
-  await logAudit(c.env, user.id, "support.reply", "support_ticket", c.req.param("id"), {});
+  await run(
+    c.env.DB,
+    "INSERT INTO ticket_messages (id, ticket_id, sender_id, body, is_owner_reply, created_at) VALUES (?, ?, NULL, ?, 1, ?)",
+    [newId(), c.req.param("id"), message, nowIso()],
+  );
+  await run(c.env.DB, "UPDATE support_tickets SET status = 'answered', updated_at = ? WHERE id = ?", [nowIso(), c.req.param("id")]);
+  await logAudit(c.env, null, "support.reply", "support_ticket", c.req.param("id"), {});
   return c.json({ ok: true });
 });
 
 export default admin;
+export { bool };

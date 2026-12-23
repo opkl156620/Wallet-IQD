@@ -17,11 +17,9 @@ android {
         versionCode = 2
         versionName = "3.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Backend endpoints. Set via local.properties or CI secrets; the
+        // Cloudflare Workers API base URL. Set via local.properties; the
         // app degrades gracefully (features unavailable) when unset.
         buildConfigField("String", "API_BASE_URL", "\"${project.findProperty("apiBaseUrl") ?: ""}\"")
-        buildConfigField("String", "SUPABASE_URL", "\"${project.findProperty("supabaseUrl") ?: ""}\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${project.findProperty("supabaseAnonKey") ?: ""}\"")
     }
 
     buildTypes {
@@ -83,7 +81,7 @@ dependencies {
     ksp("com.google.dagger:hilt-android-compiler:2.51.1")
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
 
-    // Networking (Cloudflare Workers API via Supabase-backed gateway)
+    // Networking (Cloudflare Workers API — D1 + R2 + Durable Objects)
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

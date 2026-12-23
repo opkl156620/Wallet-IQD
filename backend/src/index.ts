@@ -12,6 +12,8 @@ import misc from "./routes/misc";
 import activation from "./routes/activation";
 import admin from "./routes/admin";
 
+export { RateLimiter } from "./durable/rateLimiter";
+
 const app = new Hono<{ Bindings: Env }>();
 
 app.onError((err, c) => {
@@ -22,7 +24,7 @@ app.onError((err, c) => {
   return c.json({ error: { code: "INTERNAL_ERROR", message: "Internal server error" } }, 500);
 });
 
-app.get("/", (c) => c.json({ service: "waslayn-api", version: "1.0.0" }));
+app.get("/", (c) => c.json({ service: "waslayn-api", version: "1.0.0", backend: "cloudflare" }));
 app.get("/health", (c) => c.json({ ok: true, financial_enabled: c.env.FINANCIAL_OPERATIONS_ENABLED === "true" }));
 
 app.route("/auth", auth);

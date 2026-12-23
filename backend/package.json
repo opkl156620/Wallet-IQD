@@ -3,16 +3,17 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "WASLAYN / Wallet-IQD — Cloudflare Workers API gateway (Supabase backend, no Firebase)",
+  "description": "WASLAYN / Wallet-IQD \u2014 Cloudflare Workers API (D1 + R2 + Durable Objects, no external backend)",
   "scripts": {
     "dev": "wrangler dev",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "deploy": "wrangler deploy",
-    "deploy:dry-run": "wrangler deploy --dry-run"
+    "deploy:dry-run": "wrangler deploy --dry-run",
+    "db:migrate:local": "wrangler d1 migrations apply waslayn-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply waslayn-db --remote"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.45.4",
     "hono": "^4.6.14"
   },
   "devDependencies": {

@@ -1,106 +1,89 @@
 import { Hono } from "hono";
 import type { Env } from "../env";
 import { requireActivatedProfile, requireUser } from "../lib/auth";
-import { createAdminClient } from "../lib/supabase";
+import { first, query, run } from "../lib/d1";
 import { ApiError, featureDisabled, validationError } from "../lib/errors";
 import { isFinancialEnabled, logAudit } from "../lib/index";
+import { payOrder, FinanceError } from "../lib/finance";
+import { newId, nowIso, isoPlusSeconds } from "../lib/password";
 
 const store = new Hono<{ Bindings: Env }>();
 
 store.get("/catalog", async (c) => {
   await requireUser(c);
-  const admin = createAdminClient(c.env);
-  const { data } = await admin
-    .from("products")
-    .select("id, title_ar, title_en, type, price, currency, category, image_path, is_active, sort_order")
-    .eq("is_active", true)
-    .order("sort_order");
-  return c.json({ products: data ?? [] });
+  const rows = await query(
+    c.env.DB,
+    "SELECT id, title_ar, title_en, type, price, currency, category, image_path, is_active, sort_order FROM products WHERE is_active = 1 ORDER BY sort_order",
+  );
+  return c.json({ products: rows });
 });
 
 store.get("/products/:id", async (c) => {
   await requireUser(c);
-  const admin = createAdminClient(c.env);
-  const { data } = await admin
-    .from("products")
-    .select("*")
-    .eq("id", c.req.param("id"))
-    .eq("is_active", true)
-    .maybeSingle();
-  if (!data) throw new ApiError(404, "NOT_FOUND", "Product not found");
-  return c.json({ product: data });
+  const row = await first<Record<string, unknown>>(c.env.DB, "SELECT * FROM products WHERE id = ? AND is_active = 1", [c.req.param("id")]);
+  if (!row) throw new ApiError(404, "NOT_FOUND", "Product not found");
+  return c.json({ product: row });
 });
 
-/** Creates a price offer valid for 5 minutes (server-side expiry). */
 store.post("/offers", async (c) => {
   if (!isFinancialEnabled(c.env)) throw featureDisabled("Store purchases are not enabled yet");
-  const { user } = await requireUser(c);
-  await requireActivatedProfile(c.env, user.id);
+  const { userId } = await requireUser(c);
+  await requireActivatedProfile(c.env, userId);
   const body = await c.req.json().catch(() => null);
   const productId = typeof body?.product_id === "string" ? body.product_id : "";
   const quantity = typeof body?.quantity === "number" ? Math.floor(body.quantity) : 0;
   if (!productId || quantity < 1) throw validationError("product_id and quantity >= 1 are required");
-  const admin = createAdminClient(c.env);
-  const { data: product } = await admin
-    .from("products")
-    .select("id, price, max_per_order, is_active")
-    .eq("id", productId)
-    .maybeSingle();
+  const product = await first<{ id: string; price: number; max_per_order: number | null; is_active: number }>(
+    c.env.DB, "SELECT id, price, max_per_order, is_active FROM products WHERE id = ?", [productId],
+  );
   if (!product || !product.is_active) throw new ApiError(404, "NOT_FOUND", "Product not available");
-  if (product.max_per_order && quantity > product.max_per_order) throw validationError("Quantity exceeds the per-order limit");
-  const { data, error } = await admin.from("price_offers").insert({
-    user_id: user.id,
-    product_id: productId,
-    quantity,
-    unit_price: product.price,
-    total: product.price * quantity,
-  }).select("id, total, expires_at").single();
-  if (error) throw new Error(error.message);
-  return c.json({ offer_id: data.id, total: data.total, expires_at: data.expires_at });
+  if (product.max_per_order != null && quantity > product.max_per_order) throw validationError("Quantity exceeds the per-order limit");
+  const id = newId();
+  const total = product.price * quantity;
+  await run(
+    c.env.DB,
+    "INSERT INTO price_offers (id, user_id, product_id, quantity, unit_price, total, expires_at, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)",
+    [id, userId, productId, quantity, product.price, total, isoPlusSeconds(300), nowIso()],
+  );
+  return c.json({ offer_id: id, total, expires_at: isoPlusSeconds(300) });
 });
 
-/** Pays an offer atomically; delivery is handled by the RPC / code queue. */
 store.post("/orders", async (c) => {
   if (!isFinancialEnabled(c.env)) throw featureDisabled("Store purchases are not enabled yet");
-  const { user } = await requireUser(c);
-  await requireActivatedProfile(c.env, user.id);
+  const { userId } = await requireUser(c);
+  await requireActivatedProfile(c.env, userId);
   const body = await c.req.json().catch(() => null);
   const offerId = typeof body?.offer_id === "string" ? body.offer_id : "";
   const pin = typeof body?.pin === "string" ? body.pin : "";
   const idempotencyKey = typeof body?.idempotency_key === "string" ? body.idempotency_key : "";
-  const fields = body?.fields && typeof body.fields === "object" ? body.fields : {};
+  const fields = body?.fields && typeof body.fields === "object" ? (body.fields as Record<string, unknown>) : {};
   if (!offerId || !/^\d{6}$/.test(pin) || !idempotencyKey) {
     throw validationError("offer_id, 6-digit pin and idempotency_key are required");
   }
-  const admin = createAdminClient(c.env);
-  const { data, error } = await admin.rpc("pay_order", {
-    p_user_id: user.id,
-    p_offer_id: offerId,
-    p_pin: pin,
-    p_idempotency_key: idempotencyKey,
-    p_fields: fields,
-  });
-  if (error) {
-    if (error.message.includes("PIN")) throw validationError("Incorrect PIN");
-    if (error.message.includes("EXPIRED")) throw new ApiError(422, "INTENT_EXPIRED", "Offer expired — create a new offer");
-    if (error.message.includes("DUPLICATE")) throw new ApiError(409, "DUPLICATE_OPERATION", "This order was already paid");
-    if (error.message.includes("INSUFFICIENT")) throw new ApiError(422, "INSUFFICIENT_FUNDS", "Insufficient available balance");
-    throw new Error(error.message);
+  try {
+    const result = await payOrder(c.env.DB, { userId, offerId, pin, idempotencyKey, fields });
+    await logAudit(c.env, userId, "store.order_paid", "order", result.order_id, { idempotency_key: idempotencyKey });
+    return c.json(result);
+  } catch (error) {
+    if (error instanceof FinanceError) {
+      if (error.code === "PIN") throw validationError("Incorrect PIN");
+      if (error.code === "EXPIRED") throw new ApiError(422, "INTENT_EXPIRED", "Offer expired — create a new offer");
+      if (error.code === "DUPLICATE") throw new ApiError(409, "DUPLICATE_OPERATION", "This order was already paid");
+      if (error.code === "INSUFFICIENT") throw new ApiError(422, "INSUFFICIENT_FUNDS", "Insufficient available balance");
+      throw new ApiError(409, "INVALID_STATE", error.message);
+    }
+    throw error;
   }
-  await logAudit(c.env, user.id, "store.order_paid", "order", data?.order_id ?? "", { idempotency_key: idempotencyKey });
-  return c.json(data);
 });
 
 store.get("/orders/mine", async (c) => {
-  const { user } = await requireUser(c);
-  const admin = createAdminClient(c.env);
-  const { data } = await admin
-    .from("orders")
-    .select("id, total, status, created_at, order_items(id, quantity, status, delivered_at)")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(50);
-  return c.json({ orders: data ?? [] });
+  const { userId } = await requireUser(c);
+  const rows = await query(
+    c.env.DB,
+    "SELECT id, total, status, created_at FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 50",
+    [userId],
+  );
+  return c.json({ orders: rows });
 });
 
 export default store;

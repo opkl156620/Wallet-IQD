@@ -1,5 +1,6 @@
 import type { Env } from "../env";
-import { createAdminClient } from "./supabase";
+import { run } from "./d1";
+import { newId, nowIso } from "./password";
 
 /** Append-only audit trail. Never update or delete audit rows. */
 export async function logAudit(
@@ -11,16 +12,12 @@ export async function logAudit(
   metadata: Record<string, unknown> = {},
 ): Promise<void> {
   try {
-    const admin = createAdminClient(env);
-    await admin.from("audit_log").insert({
-      actor_id: actorId,
-      action,
-      target_type: targetType,
-      target_id: targetId,
-      metadata,
-    });
+    await run(
+      env.DB,
+      "INSERT INTO audit_log (id, actor_id, action, target_type, target_id, metadata, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [newId(), actorId, action, targetType, targetId, JSON.stringify(metadata), nowIso()],
+    );
   } catch {
-    // Audit failure must not crash a request, but it is surfaced in logs.
     console.error("audit_log write failed", { action, targetId });
   }
 }

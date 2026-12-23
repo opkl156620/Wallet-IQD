@@ -1,22 +1,23 @@
-// WASLAYN Admin PWA — owner-only. Talks to the Cloudflare Worker admin API
-// with the owner's Supabase access token. All financial state changes are
-// executed server-side via RPCs; the PWA never touches balances directly.
-const SUPABASE_URL = window.WASLAYN_SUPABASE_URL;
-const SUPABASE_ANON_KEY = window.WASLAYN_SUPABASE_ANON_KEY;
+// WASLAYN Admin PWA — owner-only, protected by Cloudflare Access + MFA.
+// The browser sends the Access session cookie automatically (credentials:
+// "include"); the Worker verifies the Cf-Access-Jwt-Assertion server-side.
+// All financial state changes go through the Worker admin API and D1
+// transactions — the PWA never touches balances directly.
 const API_BASE = window.WASLAYN_API_BASE ?? "";
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n ?? 0).toLocaleString("en-US");
 
 async function api(path, options = {}) {
-  const { data } = await supabaseClient.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new Error("Session expired");
   const res = await fetch(`${API_BASE}${path}`, {
+    credentials: "include",
     ...options,
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(options.headers || {}) },
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
   });
+  if (res.status === 401 || res.status === 403) {
+    showGate("غير مصرّح — سجّل الدخول عبر Cloudflare Access أولاً.");
+    throw new Error("Access required");
+  }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json?.error?.message || `HTTP ${res.status}`);
   return json;
@@ -27,58 +28,24 @@ function toast(msg) {
   setTimeout(() => (el.hidden = true), 3000);
 }
 
+function showGate(message) {
+  $("view-dashboard").hidden = true;
+  $("view-gate").hidden = false;
+  $("owner-badge").classList.add("hidden");
+  if (message) { $("gate-error").textContent = message; $("gate-error").hidden = false; }
+}
+
 async function showDashboard() {
-  $("view-login").hidden = true;
+  $("view-gate").hidden = true;
   $("view-dashboard").hidden = false;
-  $("logout-btn").classList.remove("hidden");
   $("owner-badge").classList.remove("hidden");
   await refreshAll();
 }
 
-async function checkSession() {
-  const { data } = await supabaseClient.auth.getSession();
-  if (!data.session) return;
-  // MFA is mandatory: aal must be aal2 before the dashboard opens.
-  if (data.session.user?.aal !== "aal2") {
-    $("mfa-block").hidden = false;
-    return;
-  }
-  showDashboard();
-}
-
-$("login-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  $("login-error").hidden = true;
-  const { data, error } = await supabaseClient.auth.signInWithPassword({
-    email: $("email").value, password: $("password").value,
-  });
-  if (error) { $("login-error").textContent = error.message; $("login-error").hidden = false; return; }
-  if (data.session?.user?.aal !== "aal2") {
-    $("mfa-block").hidden = false;
-    return;
-  }
-  showDashboard();
-});
-
-$("mfa-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  $("mfa-error").hidden = true;
-  const { data: factors } = await supabaseClient.auth.mfa.listFactors();
-  const totp = factors?.totp?.find((f) => f.status === "verified");
-  if (!totp) { $("mfa-error").textContent = "لم يتم تفعيل TOTP بعد."; $("mfa-error").hidden = false; return; }
-  const { data: challenge } = await supabaseClient.auth.mfa.challenge({ factorId: totp.id });
-  const { data, error } = await supabaseClient.auth.mfa.verify({
-    factorId: totp.id, challengeId: challenge.id, code: $("mfa-code").value.trim(),
-  });
-  if (error || data.session?.user?.aal !== "aal2") {
-    $("mfa-error").textContent = "رمز غير صحيح."; $("mfa-error").hidden = false; return;
-  }
-  showDashboard();
-});
-
-$("logout-btn").addEventListener("click", async () => {
-  await supabaseClient.auth.signOut();
-  location.reload();
+$("retry-btn").addEventListener("click", () => {
+  $("gate-error").hidden = true;
+  // Probe the API; Access will redirect the browser to login if needed.
+  api("/admin/dashboard").then(showDashboard).catch(() => undefined);
 });
 
 document.querySelectorAll(".tabs button").forEach((btn) => {
@@ -91,7 +58,7 @@ document.querySelectorAll(".tabs button").forEach((btn) => {
 });
 
 async function refreshAll() {
-  const tasks = [loadOverview, loadKyc, loadDeposits, loadWithdrawals, loadProducts, loadFees, loadSupport, loadAudit];
+  const tasks = [loadOverview, loadKyc, loadDeposits, loadWithdrawals, loadUsers, loadProducts, loadFees, loadSupport, loadAudit];
   await Promise.allSettled(tasks.map((t) => t()));
 }
 
@@ -123,7 +90,6 @@ async function loadKyc() {
       </div>
     </div>`).join("") : '<p class="muted">لا طلبات معلّقة.</p>';
 }
-
 window.kycAction = async (id, action) => {
   const reason = action === "approve" ? "" : prompt("سبب القرار (إلزامي):") || "";
   if (action !== "approve" && !reason) return;
@@ -164,6 +130,24 @@ async function loadWithdrawals() {
 window.payoutStart = async (id) => { try { await api(`/admin/withdrawals/${id}/start-payout`, { method: "POST" }); toast("بدأ الصرف"); refreshAll(); } catch (e) { toast(e.message); } };
 window.settle = async (id, outcome) => { try { await api(`/admin/withdrawals/${id}/settle`, { method: "POST", body: JSON.stringify({ outcome }) }); toast("تم التسوية"); refreshAll(); } catch (e) { toast(e.message); } };
 
+async function loadUsers() {
+  const { users } = await api("/admin/users");
+  $("user-list").innerHTML = users.map((u) => `
+    <div class="row">
+      <div><b>${u.full_name}</b><div class="meta">${u.email} • ${u.status} ${u.wallet_number ? "• " + u.wallet_number : ""}</div></div>
+      <div>
+        <button class="btn sm" onclick="userAction('${u.id}','verify-email')">تأكيد البريد</button>
+        <button class="btn sm" onclick="userStatus('${u.id}')">تعليق/تفعيل</button>
+      </div>
+    </div>`).join("") || '<p class="muted">لا مستخدمين.</p>';
+}
+window.userAction = async (id, action) => { try { await api(`/admin/users/${id}/${action}`, { method: "POST" }); toast("تم"); refreshAll(); } catch (e) { toast(e.message); } };
+window.userStatus = async (id) => {
+  const next = confirm("تعليق الحساب؟ (إلغاء = تفعيل)") ? "suspended" : "verified";
+  try { await api(`/admin/users/${id}`, { method: "PATCH", body: JSON.stringify({ status: next }) }); toast("تم"); refreshAll(); }
+  catch (e) { toast(e.message); }
+};
+
 async function loadProducts() {
   const { products } = await api("/admin/products");
   $("product-list").innerHTML = products.map((p) => `
@@ -195,4 +179,5 @@ async function loadAudit() {
   $("audit-list").innerHTML = audit.map((a) => `<div class="row"><span>${a.action}</span><span class="meta">${new Date(a.created_at).toLocaleString()}</span></div>`).join("") || '<p class="muted">فارغ.</p>';
 }
 
-checkSession();
+// Boot: try the API; Access redirects the browser if unauthenticated.
+api("/admin/dashboard").then(showDashboard).catch(() => showGate());

@@ -1,6 +1,8 @@
-# WASLAYN API — Cloudflare Workers configuration.
-# Secrets are set with `wrangler secret put` or the Cloudflare dashboard.
-# NEVER commit real secrets. See docs/SETUP-AR.md for step-by-step setup.
+# WASLAYN API — Cloudflare-only configuration.
+# Database: D1 (waslayn-db) · Storage: R2 (waslayn-files) · Concurrency: Durable Objects
+# No secrets are committed — bindings are created in the Cloudflare dashboard
+# and applied with `wrangler d1 create`, `wrangler r2 bucket create`, etc.
+# See docs/SETUP-AR.md for the full phone-based setup.
 name = "waslayn-api"
 main = "src/index.ts"
 compatibility_date = "2024-12-01"
@@ -12,9 +14,42 @@ APP_ENV = "production"
 FINANCIAL_OPERATIONS_ENABLED = "false"
 KYC_ENABLED = "true"
 REGISTRATION_ENABLED = "true"
-# OWNER_USER_ID is set as a secret (bind the owner account first).
+# Owner identity (the only account allowed past Cloudflare Access).
+OWNER_EMAIL = "owner@example.com"
+# Zero Trust team domain + Access application audience tag (from Access setup).
+ACCESS_TEAM_DOMAIN = "waslayn.cloudflareaccess.com"
+ACCESS_AUD = "replace-with-access-application-aud"
+SITE_URL = "https://app.waslayn.com"
 
-# Attach your custom domain only after the zone is connected in Cloudflare:
+# D1 database — create first with:
+#   npx wrangler d1 create waslayn-db
+# then paste the returned database_id here.
+[[d1_databases]]
+binding = "DB"
+database_name = "waslayn-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# R2 private bucket — create with:
+#   npx wrangler r2 bucket create waslayn-files
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "waslayn-files"
+
+# Durable Objects: rate limiting / concurrency control.
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiter"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["RateLimiter"]
+
+# Cloudflare Email Sending (enable in dashboard; optional until email is on).
+[[send_email]]
+name = "EMAIL"
+
+# Custom domain (uncomment after connecting the zone in Cloudflare):
 # [[routes]]
 # pattern = "api.waslayn.com"
 # custom_domain = true

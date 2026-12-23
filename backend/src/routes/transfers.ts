@@ -1,118 +1,89 @@
 import { Hono } from "hono";
 import type { Env } from "../env";
 import { requireActivatedProfile, requireUser } from "../lib/auth";
-import { createAdminClient } from "../lib/supabase";
+import { first, num, run } from "../lib/d1";
 import { ApiError, featureDisabled, insufficientFunds, intentExpired, validationError } from "../lib/errors";
-import {
-  digitsOnly,
-  formatWalletNumber,
-  isIntentValid,
-  isValidWalletNumber,
-  parseAmount,
-} from "../lib/validate";
+import { digitsOnly, formatWalletNumber, isIntentValid, isValidWalletNumber, parseAmount } from "../lib/validate";
 import { calculateFee } from "../lib/ledger";
+import { executeTransfer, FinanceError } from "../lib/finance";
 import { isFinancialEnabled, logAudit } from "../lib/index";
+import { newId, nowIso, isoPlusSeconds } from "../lib/password";
 
 const transfers = new Hono<{ Bindings: Env }>();
 
-type FeeRow = { kind: string; fixed_amount: number | null; percent: number | null };
-
 async function transferFee(env: Env, amount: number): Promise<number> {
-  const admin = createAdminClient(env);
-  const { data } = await admin
-    .from("fee_rules")
-    .select("kind, fixed_amount, percent")
-    .eq("service", "transfer")
-    .eq("is_active", true)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const row = (data ?? { kind: "zero" }) as FeeRow;
-  if (row.kind === "fixed") return row.fixed_amount ?? 0;
-  if (row.kind === "percent") return calculateFee({ kind: "percent", percent: row.percent ?? 0 }, amount);
+  const row = await first<{ kind: string; fixed_amount: number | null; percent: number | null }>(
+    env.DB,
+    "SELECT kind, fixed_amount, percent FROM fee_rules WHERE service = 'transfer' AND is_active = 1 ORDER BY created_at DESC LIMIT 1",
+  );
+  if (!row) return 0;
+  if (row.kind === "fixed") return Number(row.fixed_amount ?? 0);
+  if (row.kind === "percent") return calculateFee({ kind: "percent", percent: Number(row.percent ?? 0) }, amount);
   return 0;
 }
 
 transfers.get("/resolve/:walletNumber", async (c) => {
-  const { user } = await requireUser(c);
-  await requireActivatedProfile(c.env, user.id);
-  const digits = digitsOnly(c.req.param("walletNumber"));
+  const { userId } = await requireUser(c);
+  await requireActivatedProfile(c.env, userId);
+  const digits = digitsOnly(c.req.param("walletNumber") ?? "");
   if (!isValidWalletNumber(digits)) throw validationError("Invalid wallet number format");
-  const admin = createAdminClient(c.env);
-  const { data } = await admin
-    .from("wallets")
-    .select("wallet_number, profiles!inner(full_name, status, is_activated)")
-    .eq("wallet_number", formatWalletNumber(digits))
-    .maybeSingle();
-  if (!data) return c.json({ found: false });
-  const prof = data.profiles as unknown as { full_name: string; status: string; is_activated: boolean };
-  if (prof.status !== "verified" || !prof.is_activated) return c.json({ found: false });
-  const parts = prof.full_name.trim().split(/\s+/);
-  const first = parts[0] ?? "";
+  const row = await first<{ wallet_number: string; full_name: string; status: string; is_activated: number }>(
+    c.env.DB,
+    "SELECT w.wallet_number, u.full_name, u.status, u.is_activated FROM wallets w JOIN users u ON u.id = w.user_id WHERE w.wallet_number = ?",
+    [formatWalletNumber(digits)],
+  );
+  if (!row || row.status !== "verified" || !row.is_activated) return c.json({ found: false });
+  const parts = row.full_name.trim().split(/\s+/);
+  const firstName = parts[0] ?? "";
   const lastInitial = parts[parts.length - 1]?.[0] ?? "";
-  const shortName = parts.length > 1 ? `${first} ${lastInitial}.` : first;
+  const shortName = parts.length > 1 ? `${firstName} ${lastInitial}.` : firstName;
   return c.json({
     found: true,
-    wallet_number: data.wallet_number,
-    display_name: prof.full_name,
+    wallet_number: row.wallet_number,
+    display_name: row.full_name,
     short_name: shortName,
   });
 });
 
 transfers.post("/intent", async (c) => {
-  const { user } = await requireUser(c);
-  const sender = await requireActivatedProfile(c.env, user.id);
+  const { userId } = await requireUser(c);
+  const sender = await requireActivatedProfile(c.env, userId);
   const body = await c.req.json().catch(() => null);
   const recipientDigits = digitsOnly(String(body?.recipient ?? ""));
   const amount = parseAmount(body?.amount);
   if (!isValidWalletNumber(recipientDigits)) throw validationError("Invalid recipient wallet number");
   if (amount === null) throw validationError("Amount must be a positive whole number of dinars");
-  if (recipientDigits === sender.wallet_number?.replace(/\D/g, "")) {
+  if (sender.wallet_number && recipientDigits === sender.wallet_number.replace(/\D/g, "")) {
     throw validationError("You cannot send to your own wallet");
   }
-  const admin = createAdminClient(c.env);
-  const { data: recipient } = await admin
-    .from("wallets")
-    .select("id, wallet_number")
-    .eq("wallet_number", formatWalletNumber(recipientDigits))
-    .maybeSingle();
+  const recipient = await first<{ id: string; wallet_number: string }>(
+    c.env.DB, "SELECT id, wallet_number FROM wallets WHERE wallet_number = ?", [formatWalletNumber(recipientDigits)],
+  );
   if (!recipient) throw new ApiError(422, "VALIDATION_ERROR", "Recipient not found");
   const fee = await transferFee(c.env, amount);
-  const { data: senderWallet } = await admin
-    .from("wallets")
-    .select("available")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const senderWallet = await first<{ available: number }>(c.env.DB, "SELECT available FROM wallets WHERE user_id = ?", [userId]);
   if (!senderWallet || amount + fee > senderWallet.available) throw insufficientFunds();
-
-  const { data, error } = await admin.from("transfer_intents").insert({
-    sender_id: user.id,
-    recipient_wallet_id: recipient.id,
+  const id = newId();
+  await run(
+    c.env.DB,
+    "INSERT INTO transfer_intents (id, sender_id, recipient_wallet_id, recipient_number, amount, fee, status, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
+    [id, userId, recipient.id, recipient.wallet_number, amount, fee, isoPlusSeconds(120), nowIso()],
+  );
+  return c.json({
+    intent_id: id,
     recipient_number: recipient.wallet_number,
     amount,
     fee,
-    status: "pending",
-  }).select("id, amount, fee, recipient_number, expires_at").single();
-  if (error) throw new Error(error.message);
-  return c.json({
-    intent_id: data.id,
-    recipient_number: data.recipient_number,
-    amount: data.amount,
-    fee: data.fee,
-    total: data.amount + data.fee,
-    expected_available_after: senderWallet.available - data.amount - data.fee,
-    expires_at: data.expires_at,
+    total: amount + fee,
+    expected_available_after: senderWallet.available - amount - fee,
+    expires_at: isoPlusSeconds(120),
   });
 });
 
-/**
- * Confirm an intent with a fresh PIN check. Execution is delegated to the
- * `execute_transfer` Postgres function (row locks + idempotency + ledger).
- */
 transfers.post("/confirm", async (c) => {
   if (!isFinancialEnabled(c.env)) throw featureDisabled("Transfers are not enabled yet");
-  const { user } = await requireUser(c);
-  await requireActivatedProfile(c.env, user.id);
+  const { userId } = await requireUser(c);
+  await requireActivatedProfile(c.env, userId);
   const body = await c.req.json().catch(() => null);
   const intentId = typeof body?.intent_id === "string" ? body.intent_id : "";
   const pin = typeof body?.pin === "string" ? body.pin : "";
@@ -120,45 +91,39 @@ transfers.post("/confirm", async (c) => {
   if (!intentId || !/^\d{6}$/.test(pin) || !idempotencyKey) {
     throw validationError("intent_id, 6-digit pin, and idempotency_key are required");
   }
-  const admin = createAdminClient(c.env);
-  const { data: intent } = await admin
-    .from("transfer_intents")
-    .select("id, sender_id, status, expires_at")
-    .eq("id", intentId)
-    .maybeSingle();
-  if (!intent || intent.sender_id !== user.id) throw new ApiError(404, "NOT_FOUND", "Intent not found");
+  const intent = await first<{ id: string; sender_id: string; status: string; expires_at: string }>(
+    c.env.DB, "SELECT * FROM transfer_intents WHERE id = ?", [intentId],
+  );
+  if (!intent || intent.sender_id !== userId) throw new ApiError(404, "NOT_FOUND", "Intent not found");
   if (intent.status !== "pending") throw new ApiError(409, "INVALID_STATE", `Intent is ${intent.status}`);
   if (!isIntentValid(intent.expires_at, Date.now())) throw intentExpired();
-
-  const { data, error } = await admin.rpc("execute_transfer", {
-    p_sender_id: user.id,
-    p_intent_id: intentId,
-    p_pin: pin,
-    p_idempotency_key: idempotencyKey,
-  });
-  if (error) {
-    if (error.message.includes("PIN")) throw validationError("Incorrect PIN");
-    if (error.message.includes("INSUFFICIENT")) throw insufficientFunds();
-    if (error.message.includes("DUPLICATE")) throw new ApiError(409, "DUPLICATE_OPERATION", "This transfer was already executed");
-    throw new Error(error.message);
+  try {
+    const result = await executeTransfer(c.env.DB, { senderId: userId, intentId, pin, idempotencyKey });
+    await logAudit(c.env, userId, "transfer.confirmed", "transfer", result.operation_id, { idempotency_key: idempotencyKey });
+    return c.json(result);
+  } catch (error) {
+    if (error instanceof FinanceError) {
+      if (error.code === "PIN") throw validationError("Incorrect PIN");
+      if (error.code === "INSUFFICIENT") throw insufficientFunds();
+      if (error.code === "DUPLICATE") throw new ApiError(409, "DUPLICATE_OPERATION", "This transfer was already executed");
+      if (error.code === "EXPIRED") throw intentExpired();
+      if (error.code === "NOT_FOUND") throw new ApiError(404, "NOT_FOUND", error.message);
+      throw new ApiError(409, "INVALID_STATE", error.message);
+    }
+    throw error;
   }
-  await logAudit(c.env, user.id, "transfer.confirmed", "transfer", data?.operation_id ?? intentId, {
-    idempotency_key: idempotencyKey,
-  });
-  return c.json(data);
 });
 
 transfers.get("/:operationId", async (c) => {
-  const { user } = await requireUser(c);
-  const admin = createAdminClient(c.env);
-  const { data } = await admin
-    .from("operations")
-    .select("id, kind, status, amount, fee, reference, created_at, completed_at")
-    .eq("id", c.req.param("operationId"))
-    .eq("actor_id", user.id)
-    .maybeSingle();
-  if (!data) throw new ApiError(404, "NOT_FOUND", "Operation not found");
-  return c.json({ operation: data });
+  const { userId } = await requireUser(c);
+  const op = await first<Record<string, unknown>>(
+    c.env.DB,
+    "SELECT id, kind, status, amount, fee, reference, created_at, completed_at FROM operations WHERE id = ? AND actor_id = ?",
+    [c.req.param("operationId"), userId],
+  );
+  if (!op) throw new ApiError(404, "NOT_FOUND", "Operation not found");
+  return c.json({ operation: op });
 });
 
 export default transfers;
+export { num };

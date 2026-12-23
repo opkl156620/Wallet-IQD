@@ -1,69 +1,87 @@
 import type { Context } from "hono";
-import type { User } from "@supabase/supabase-js";
 import type { Env } from "../env";
-import { createAdminClient, createUserClient } from "./supabase";
 import { ApiError, forbidden, unauthorized } from "./errors";
+import { first, num, str, bool } from "./d1";
+import { hashToken, isExpired } from "./password";
+import { verifyAccessJwt } from "./access";
 
-export interface AuthedContext {
-  user: User;
-  accessToken: string;
+export interface AuthedUser {
+  userId: string;
+  email: string;
+  sessionId: string;
 }
 
-export async function requireUser(c: Context<{ Bindings: Env }>): Promise<AuthedContext> {
+export async function requireUser(c: Context<{ Bindings: Env }>): Promise<AuthedUser> {
   const header = c.req.header("Authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
   if (!token) throw unauthorized();
-  const admin = createAdminClient(c.env);
-  const { data, error } = await admin.auth.getUser(token);
-  if (error || !data.user) throw unauthorized("Invalid or expired session");
-  return { user: data.user, accessToken: token };
+  const tokenHash = await hashToken(token);
+  const session = await first<{ user_id: string; expires_at: string; id: string }>(
+    c.env.DB,
+    "SELECT s.id, s.user_id, s.expires_at, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
+    [tokenHash],
+  );
+  if (!session || isExpired(session.expires_at)) throw unauthorized("Invalid or expired session");
+  return { userId: session.user_id, email: str((session as unknown as Record<string, unknown>).email), sessionId: session.id };
 }
 
 /**
- * Owner-only: the caller must be the pre-bound owner (OWNER_USER_ID),
- * have role 'owner' in profiles, and present an aal2 session (TOTP verified).
- * The aal claim is read from the JWT payload only after getUser() has
- * validated the token against Supabase.
+ * Owner-only admin API. The caller must present a valid Cloudflare Access
+ * JWT (Cf-Access-Jwt-Assertion) issued under the Zero Trust policy that
+ * enforces MFA, and the JWT email must match OWNER_EMAIL. The account must
+ * also have role 'owner' in D1.
  */
-export async function requireOwner(c: Context<{ Bindings: Env }>): Promise<AuthedContext> {
-  const authed = await requireUser(c);
-  if (!c.env.OWNER_USER_ID || authed.user.id !== c.env.OWNER_USER_ID) {
+export async function requireOwner(c: Context<{ Bindings: Env }>): Promise<{ email: string; userId: string | null }> {
+  const assertion = c.req.header("Cf-Access-Jwt-Assertion") ?? "";
+  if (!assertion || !c.env.ACCESS_TEAM_DOMAIN || !c.env.ACCESS_AUD || !c.env.OWNER_EMAIL) {
+    throw forbidden("Cloudflare Access is required for owner actions");
+  }
+  let claims: Awaited<ReturnType<typeof verifyAccessJwt>>;
+  try {
+    claims = await verifyAccessJwt(assertion, c.env.ACCESS_TEAM_DOMAIN, c.env.ACCESS_AUD);
+  } catch {
+    throw forbidden("Cloudflare Access authentication failed");
+  }
+  if (claims.email.toLowerCase() !== c.env.OWNER_EMAIL.toLowerCase()) {
     throw forbidden("Owner access only");
   }
-  const payload = decodeJwtPayload(authed.accessToken);
-  if (payload?.aal !== "aal2") {
-    throw forbidden("MFA verification (aal2) required for owner actions");
-  }
-  const admin = createAdminClient(c.env);
-  const { data, error } = await admin
-    .from("profiles")
-    .select("role")
-    .eq("id", authed.user.id)
-    .maybeSingle();
-  if (error || data?.role !== "owner") throw forbidden("Owner role not found");
-  return authed;
+  const user = await first<{ id: string; role: string }>(
+    c.env.DB,
+    "SELECT id, role FROM users WHERE email = ? COLLATE NOCASE",
+    [claims.email],
+  );
+  if (!user || user.role !== "owner") throw forbidden("Owner role not found");
+  return { email: claims.email, userId: user.id };
 }
 
-function decodeJwtPayload(token: string): Record<string, unknown> | null {
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 3 || !parts[1]) return null;
-    const json = atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"));
-    return JSON.parse(json) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
+export interface ProfileRow {
+  id: string;
+  email: string;
+  full_name: string;
+  role: string;
+  status: string;
+  wallet_number: string | null;
+  is_activated: boolean;
+  created_at: string;
 }
 
-export async function loadProfile(env: Env, userId: string) {
-  const admin = createAdminClient(env);
-  const { data, error } = await admin
-    .from("profiles")
-    .select("id, email, full_name, role, status, wallet_number, is_activated, created_at")
-    .eq("id", userId)
-    .maybeSingle();
-  if (error) throw new Error(`profile load failed: ${error.message}`);
-  return data;
+export async function loadProfile(env: Env, userId: string): Promise<ProfileRow | null> {
+  const row = await first<Record<string, unknown>>(
+    env.DB,
+    "SELECT id, email, full_name, role, status, wallet_number, is_activated, created_at FROM users WHERE id = ?",
+    [userId],
+  );
+  if (!row) return null;
+  return {
+    id: str(row.id),
+    email: str(row.email),
+    full_name: str(row.full_name),
+    role: str(row.role),
+    status: str(row.status),
+    wallet_number: row.wallet_number == null ? null : str(row.wallet_number),
+    is_activated: bool(row.is_activated),
+    created_at: str(row.created_at),
+  };
 }
 
 /** Require a verified + activated profile before any money operation. */
@@ -79,4 +97,4 @@ export async function requireActivatedProfile(env: Env, userId: string) {
   return profile;
 }
 
-export { createUserClient };
+export { num };

@@ -1,139 +1,149 @@
-# دليل الإعداد — وصلين / Wallet-IQD (من هاتف أندرويد)
+# دليل الإعداد — وصلين / Wallet-IQD (Cloudflare فقط، من هاتف أندرويد)
 
-هذا الدليل يشرح بالضبط ما يجب إعداده في **Supabase** و **Cloudflare** قبل تفعيل أي
-عمليات مالية حقيقية. كل خطوة قابلة للتنفيذ من متصفح هاتف أندرويد. لا تفعّل
-`FINANCIAL_OPERATIONS_ENABLED` إلا بعد إكمال كل الخطوات واختبارها.
-
----
-
-## 1) إنشاء حساب Supabase وإعداد المشروع
-
-1. افتح متصفح الهاتف: <https://supabase.com> ثم **Sign up** (بريد + كلمة مرور).
-2. **New project**: اسم المشروع `waslayn`، اختر إقليماً قريباً (مثل `eu-west` أو الأقرب)،
-   وحدّد كلمة مرور قاعدة البيانات واحفظها في مدير كلمات المرور — لن تراها مجدداً.
-3. انتظر جاهزية المشروع (دقيقتان تقريباً).
-
-### 1.1 تطبيق مخطط قاعدة البيانات
-
-1. من لوحة المشروع: **SQL Editor** ← **New query**.
-2. انسخ محتوى `backend/supabase/migrations/001_initial.sql` والصقه ثم **Run**.
-3. كرر الأمر مع `002_rpc.sql` ثم `003_security.sql` بنفس الترتيب.
-4. يجب ألا تظهر أخطاء. (هذه الملفات موجودة في المستودع.)
-
-### 1.2 إعدادات المصادقة
-
-1. **Authentication** ← **Providers** ← **Email**: فعّل **Enable email provider**.
-2. فعّل **Confirm email** (التأكيد الإلزامي قبل الدخول).
-3. **Authentication** ← **Sign In Providers**: تأكد أن التسجيل المفتوح مفعّل.
-4. **Authentication** ← **Policies**: لا تغيّر سياسات RLS التي أضفناها.
-
-### 1.3 تفعيل MFA (للملاك فقط)
-
-1. **Authentication** ← **Sign In Providers** ← **Phone** غير مطلوب.
-2. **Authentication** ← **MFA**: فعّل **TOTP** (البرامج المصادقة).
-3. هذا مطلوب فقط لحساب المالك — التطبيق العادي لا يستخدم MFA.
-
-### 1.4 مفاتيح API
-
-1. **Project Settings** ← **API**: انسخ:
-   - `Project URL` ← هذا هو `SUPABASE_URL`.
-   - `anon public` key ← هذا هو `SUPABASE_ANON_KEY` (عام، آمن للنشر في التطبيق).
-   - `service_role` key ← **سري جداً**: استخدمه فقط في Cloudflare Workers، ولا تضعه في Git أو في APK.
+> **القرار النهائي**: الباك إند بالكامل على Cloudflare — Workers + D1 + R2 + Durable
+> Objects + Cloudflare Access (MFA). لا Supabase ولا Firebase ولا أي مزود خارجي.
+> لا تفعّل `FINANCIAL_OPERATIONS_ENABLED` إلا بعد إكمال كل الخطوات واختبارها.
+> لا تشارك أي أسرار (API Tokens، كلمات مرور) في المحادثة أبداً — أدخلها فقط في
+> لوحة Cloudflare أو في أسرار المستودع.
 
 ---
 
-## 2) إنشاء حساب المالك وتوثيقه
+## 1) الخدمات المطلوبة والتكاليف التقريبية
 
-1. من الهاتف: افتح التطبيق بعد بنائه (أو صفحة التسجيل في لوحة Supabase:
-   **Authentication** ← **Users** ← **Add user** ← أنشئ حساب المالك بنفسك).
-2. سجّل دخول المالك من PWA الإدارة (خطوة 5) وفعّل TOTP من **Account** ← **MFA** ←
-   **Enroll** ثم امسح رمز QR بتطبيق مصادقة (Google Authenticator أو Authy).
-3. في **SQL Editor** نفّذ:
-
-```sql
-update public.profiles
-   set role = 'owner', status = 'verified', is_activated = true
- where email = 'owner@example.com';
-```
-
-4. انسخ `id` (UUID) لحساب المالك من **Authentication** ← **Users** — هذا هو
-   `OWNER_USER_ID` الذي سيُضبط في Cloudflare (خطوة 3.2).
-
----
-
-## 3) Cloudflare Workers — نشر الـ API
-
-1. افتح <https://dash.cloudflare.com> و أنشئ حساباً.
-2. **Workers & Pages** ← **Create** ← **Create Worker** باسم `waslayn-api`.
-3. في محرر الويب: احذف المحتوى الافتراضي والصق ملفات `backend/src/**` يدوياً **أو**
-   (الأفضل) ارفع المشروع من GitHub: **Workers & Pages** ← **Create** ← **Pages/Workers from Git**
-   واربط مستودع `Wallet-IQD` مع مجلد `backend`.
-4. **Settings** ← **Variables and Secrets** أضف:
-
-| الاسم | القيمة | نوعها |
+| الخدمة | الاستخدام في وصلين | التكلفة التقريبية |
 |---|---|---|
-| `SUPABASE_URL` | رابط المشروع من 1.4 | Variable |
-| `SUPABASE_ANON_KEY` | مفتاح anon | Variable |
-| `SUPABASE_SERVICE_ROLE_KEY` | مفتاح service_role | **Secret** |
-| `OWNER_USER_ID` | UUID المالك من 2.4 | **Secret** |
-| `APP_ENV` | `production` | Variable |
-| `FINANCIAL_OPERATIONS_ENABLED` | `false` (إبقائه معطّلاً حتى الاختبار) | Variable |
-| `KYC_ENABLED` | `true` | Variable |
-| `REGISTRATION_ENABLED` | `true` | Variable |
+| **Workers** | الـ API كاملاً | مجاني: 100 ألف طلب/يوم. الخطة المدفوعة $5/شهر (موصى بها للاستقرار) |
+| **D1** | قاعدة البيانات والحسابات | مجاني: 5GB تخزين + قراءات يومية سخية. مدفوع: $0.001 لكل 1000 صف مقروء فوق الحد المجاني |
+| **R2** | مستندات KYC وإثباتات الإيداع (خاصة) | $0.015/GB/شهر تخزين، **مخرجات مجانية**، 1M عملية Class A و10M Class B مجاناً شهرياً |
+| **Durable Objects** | الحد من محاولات المصادقة (Rate Limiting) | يتطلب Workers Paid ($5/شهر): $0.15 لكل مليون طلب + $12.50 لكل مليون GB-ثانية |
+| **Email Sending** | تأكيد البريد وآلية استرجاع كلمة المرور | مجاني حتى 3000 بريد/يوم (حسب الأسعار المعلنة) |
+| **Zero Trust Access** | حماية PWA الإدارة + MFA | مجاني حتى 50 مستخدماً |
+| **DNS / Pages** | نطاقات `api.` و `admin.` | مجاني |
 
-5. **Deploy**. اختبر: افتح `https://waslayn-api.<account>.workers.dev/health` — يجب أن يعيد `{"ok":true,...}`.
-6. (اختياري) ربط نطاق: **Workers & Pages** ← **Domains** ← أضف `api.waslayn.com`
-   ثم فعّل `[[routes]]` في `wrangler.toml` واحذف التعليق.
-
-> ⚠️ لا تضع أي سر في ملف `wrangler.toml` أو في Git. كل الأسرار عبر **Secret** فقط.
+*الأسعار من لوحات أسعار Cloudflare وقت كتابة الدليل؛ قد تتغير — تحقق منها قبل الدفع.*
 
 ---
 
-## 4) بناء التطبيق الأندرويد
+## 2) إنشاء الحساب وربط النطاق
+
+1. افتح <https://dash.cloudflare.com> من هاتفك وأنشئ حساباً.
+2. أضف النطاق (مثل `waslayn.com`) وفعّل الـ DNS. إذا كان النطاق موجوداً لدى موفّر آخر،
+   غيّر السجلات (NS) إلى سجلات Cloudflare التي تظهر لك — ستصلك رسالة تأكيد.
+3. من القائمة الجانبية: **Workers & Pages** — هذه هي نقطة الدخول لكل ما يلي.
+
+---
+
+## 3) إنشاء قاعدة البيانات D1
+
+1. **Workers & Pages** ← **D1** ← **Create database**: الاسم `waslayn-db`.
+2. انسخ `Database ID` — ستحتاجه في `backend/wrangler.toml` (سطر `database_id`).
+3. لا تطبّق الهجرات يدوياً من الهاتف؛ استخدم **GitHub Actions** (الخطوة 7) أو أوامر
+   `wrangler` من جهاز كمبيوتر لاحقاً. الهجرات موجودة في `backend/migrations/`.
+
+---
+
+## 4) إنشاء Bucket التخزين R2
+
+1. **Workers & Pages** ← **R2** ← **Create bucket**: الاسم `waslayn-files`.
+2. اتركه **خاصاً** (لا تفعّل Public Access) — الملفات تُقرأ فقط عبر الـ Worker بعد
+   التحقق من الصلاحيات.
+
+---
+
+## 5) نشر الـ API (Worker)
+
+### 5.1 إعداد `wrangler.toml`
+
+في مستودع المشروع، ملف `backend/wrangler.toml` يحتوي كل ما يلزم. عدّل فقط:
+- `database_id` بقيمة الخطوة 3.
+- `OWNER_EMAIL` ببريدك (المالك الوحيد).
+- `SITE_URL` بالرابط العام للتطبيق.
+- `ACCESS_TEAM_DOMAIN` و `ACCESS_AUD` (من الخطوة 6).
+
+### 5.2 النشر من GitHub Actions (من الهاتف)
+
+1. في GitHub ← المستودع ← **Settings** ← **Secrets and variables** ← **Actions** ←
+   **New repository secret**:
+   - `CLOUDFLARE_ACCOUNT_ID`: من لوحة Cloudflare (أعلى اليمين ← Account ID).
+   - `CLOUDFLARE_API_TOKEN`: من <https://dash.cloudflare.com/profile/api-tokens> ←
+     أنشئ **Custom token** بصلاحيات: `Account → Workers Scripts: Edit`،
+     `Account → D1: Edit`، `Account → R2: Edit`، `User → User Details: Read`.
+2. **Actions** ← **Deploy Backend (Cloudflare Workers)** ← **Run workflow**.
+3. اختبر: افتح `https://waslayn-api.<account>.workers.dev/health` — يجب أن يعيد `{"ok":true,...}`.
+4. (اختياري) ربط النطاق: فعّل `[[routes]]` في `wrangler.toml` بنمط `api.waslayn.com`
+   ثم أعد النشر.
+
+### 5.3 إعدادات الـ Worker المطلوبة
+
+- `FINANCIAL_OPERATIONS_ENABLED = "false"` — إبقائه معطّلاً حتى الاختبار الكامل.
+- `KYC_ENABLED = "true"`، `REGISTRATION_ENABLED = "true"`.
+- لا أسرار في الملف — كل الربط عبر Bindings (D1/R2/DO/Email).
+
+---
+
+## 6) Cloudflare Access + MFA (للوحة الإدارة)
+
+1. **Zero Trust** ← **Access** ← **Applications** ← **Add application** ← **Self-hosted**:
+   - الاسم: `WASLAYN Admin`، النطاق: `admin.waslayn.com/*`.
+   - Policy: **Email** (أو One-Time PIN) + فعّل **MFA** (Additional authentication):
+     اختر **One-time PIN** أو مزود OIDC يدعم MFA.
+   - انسخ **Application Audience Tag (AUD)** وضعها في `ACCESS_AUD`.
+2. أعد نفس الشيء للنطاق `api.waslayn.com/admin/*` بنفس السياسة (حتى تصل كوكي Access
+   و `Cf-Access-Jwt-Assertion` إلى الـ API).
+3. انسخ **Team Domain** (مثل `waslayn.cloudflareaccess.com`) وضعها في `ACCESS_TEAM_DOMAIN`.
+4. أعد نشر الـ Worker. الدخول إلى PWA الإدارة سيعيدك إلى صفحة Access؛ بعد التحقق
+   بخطوتين، ستظهر اللوحة.
+5. **تأكيد حساب المالك**: من تطبيق الأندرويد سجّل حساباً ببريد `OWNER_EMAIL`، أكّد
+   البريد، ثم من **Zero Trust** ← **Users** تأكد أن الحساب مسجّل. دور `owner` يُمنح
+   من لوحة الإدارة بعد أول دخول (أو عبر تعديل مباشر في D1 من جهاز كمبيوتر).
+
+---
+
+## 7) تفعيل البريد (Email Sending)
+
+1. **Workers & Pages** ← **Email Sending** ← فعّل الخدمة وربط النطاق `waslayn.com`.
+2. أضف سجل SPF/DKIM الذي يعرضه Cloudflare.
+3. في `wrangler.toml` ربط `[[send_email]]` موجود مسبقاً — أعد النشر.
+4. تأكيد البريد وآلية الاسترجاع ستعملان تلقائياً. قبل تفعيل البريد، يمكنك تأكيد
+   حسابات الاختبار يدوياً من لوحة الإدارة (زر «تأكيد البريد»).
+
+---
+
+## 8) نشر PWA الإدارة
+
+1. في ملف `admin/config.js` ضع `WASLAYN_API_BASE` برابط الـ API.
+2. **Workers & Pages** ← **Pages** ← **Create project** ← ارفع مجلد `admin`
+   (Direct Upload). النطاق: `admin.waslayn.com`.
+3. افتح الرابط من الهاتف ← **إضافة إلى الشاشة الرئيسية**.
+
+---
+
+## 9) بناء تطبيق الأندرويد
 
 1. في جذر المشروع أنشئ ملف `local.properties` (لا يُرفع إلى Git):
 
 ```
 sdk.dir=/path/to/sdk
-apiBaseUrl=https://waslayn-api.<account>.workers.dev
-supabaseUrl=https://<project-ref>.supabase.co
-supabaseAnonKey=<مفتاح anon>
+apiBaseUrl=https://api.waslayn.com
 ```
 
-2. شغّل GitHub Actions: **Actions** ← **Build Debug APK** ← **Run workflow** —
-   أو ادفع أي تغيير على الفرع وسيُبنى تلقائياً.
-3. نزّل الـ artifact `WASLAYN-debug-APK` وافتح ملف APK من الهاتف لتثبيته.
-4. أول دخول: سجّل حساباً ← أكّد البريد ← ارفع مستندات التوثيق ← انتظر الموافقة
-   من لوحة الإدارة ← فعّل الحساب برقم سري PIN.
+2. **Actions** ← **Build Debug APK** ← **Run workflow** أو ادفع أي تغيير.
+3. نزّل الـ artifact `WASLAYN-debug-APK` وثبّته من الهاتف.
+4. التدفق: تسجيل ← تأكيد البريد ← رفع مستندات التوثيق ← موافقة من لوحة الإدارة ←
+   تفعيل الحساب برقم سري PIN.
 
 ---
 
-## 5) نشر PWA الإدارة
+## 10) قبل تفعيل العمليات المالية (قائمة تحقق)
 
-1. افتح ملف `admin/config.js` في المستودع (عدّل محلياً فقط):
-
-```js
-window.WASLAYN_SUPABASE_URL = "https://<project-ref>.supabase.co";
-window.WASLAYN_SUPABASE_ANON_KEY = "<مفتاح anon>";
-window.WASLAYN_API_BASE = "https://waslayn-api.<account>.workers.dev";
-```
-
-2. **Workers & Pages** ← **Create** ← **Pages** ← ارفع مجلد `admin` كـ Direct Upload.
-3. افتح الرابط من الهاتف ← **إضافة إلى الشاشة الرئيسية** (PWA).
-4. سجّل دخول المالك ← أدخل رمز TOTP. إذا لم يظهر الشاشة، فالمستخدم ليس مالكاً
-   أو لم يفعّل MFA — راجع خطوة 2.
-
----
-
-## 6) قبل تفعيل العمليات المالية (قائمة تحقق أمان)
-
-- [ ] كل الأسرار في Cloudflare Secrets فقط (وليس في Git أو APK).
+- [ ] كل الربط عبر Bindings؛ لا أسرار في Git أو في APK.
 - [ ] `FINANCIAL_OPERATIONS_ENABLED=false` حتى إتمام الاختبارات.
-- [ ] اختبار التحويل على حسابات اختبار: رصيد كافٍ/غير كافٍ، انتهاء النية بعد 120 ثانية،
-      منع التكرار بنفس المفتاح، PIN خاطئ.
-- [ ] اختبار إيداع: رفع إثبات + موافقة مالك تُحاسب المحفظة مرة واحدة فقط.
+- [ ] اختبار تحويل: رصيد كافٍ/غير كافٍ، انتهاء النية بعد 120 ثانية، منع التكرار، PIN خاطئ.
+- [ ] اختبار إيداع: رفع إثبات + موافقة مالك تُحاسب المحفظة مرة واحدة.
 - [ ] اختبار سحب: احتجاز، إلغاء قبل الصرف، تسوية نجاح/فشل.
-- [ ] تأكد أن `ledger_debits == ledger_credits` في لوحة الإدارة.
-- [ ] تفعيل MFA للمالك + مراجعة سجل التدقيق بانتظام.
+- [ ] `ledger_debits == ledger_credits` في لوحة الإدارة.
+- [ ] Access + MFA مفعّلان على `admin.` و `api./admin/*`.
+- [ ] Durable Objects مفعّلة (Workers Paid) وRate Limiting يعمل.
 
-عند التأكد فقط: غيّر `FINANCIAL_OPERATIONS_ENABLED` إلى `true` في Cloudflare ← **Deploy**.
+عند التأكد فقط: غيّر `FINANCIAL_OPERATIONS_ENABLED` إلى `true` في `wrangler.toml`
+وأعد النشر من GitHub Actions.

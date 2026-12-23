@@ -8,37 +8,23 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="apple-touch-icon" href="icon-192.png" />
 <link rel="stylesheet" href="styles.css" />
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <header class="topbar">
   <div class="brand"><strong>وصلين</strong><span>لوحة الإدارة — مالك فقط</span></div>
   <div class="top-actions">
-    <span id="owner-badge" class="badge hidden">مالك مؤكد</span>
-    <button id="logout-btn" class="btn ghost hidden">تسجيل الخروج</button>
+    <span id="owner-badge" class="badge hidden">مالك عبر Cloudflare Access</span>
   </div>
 </header>
 
 <main id="app">
-  <!-- Login -->
-  <section id="view-login" class="card login-card">
+  <!-- Access gate: this PWA is protected by Cloudflare Access (MFA). -->
+  <section id="view-gate" class="card login-card">
     <h1>دخول المالك</h1>
-    <p class="muted">يُقبل حساب المالك فقط. يتطلب تفعيل التحقق بخطوتين (MFA) في Supabase.</p>
-    <form id="login-form">
-      <label>البريد الإلكتروني<input id="email" type="email" required autocomplete="username" dir="ltr" /></label>
-      <label>كلمة المرور<input id="password" type="password" required autocomplete="current-password" dir="ltr" /></label>
-      <button class="btn primary" type="submit">تسجيل الدخول</button>
-      <p id="login-error" class="error" hidden></p>
-    </form>
-    <div id="mfa-block" hidden>
-      <h2>التحقق بخطوتين</h2>
-      <p class="muted">أدخل رمز TOTP من تطبيق المصادقة.</p>
-      <form id="mfa-form">
-        <label>رمز TOTP<input id="mfa-code" inputmode="numeric" maxlength="6" required dir="ltr" /></label>
-        <button class="btn primary" type="submit">تأكيد الرمز</button>
-        <p id="mfa-error" class="error" hidden></p>
-      </form>
-    </div>
+    <p class="muted">لوحة الإدارة محمية بواسطة <strong>Cloudflare Access</strong> مع تحقق إلزامي بخطوتين (MFA).
+      إذا لم تكن مسجّلاً الدخول، سيعيدك المتصفح إلى صفحة Access.</p>
+    <p id="gate-error" class="error" hidden></p>
+    <button id="retry-btn" class="btn primary">إعادة المحاولة</button>
   </section>
 
   <!-- Dashboard -->
@@ -48,6 +34,7 @@
       <button data-tab="kyc">التوثيق</button>
       <button data-tab="deposits">الإيداعات</button>
       <button data-tab="withdrawals">السحوبات</button>
+      <button data-tab="users">المستخدمون</button>
       <button data-tab="products">المنتجات</button>
       <button data-tab="fees">الرسوم</button>
       <button data-tab="support">الدعم</button>
@@ -69,6 +56,10 @@
 
     <section data-panel="withdrawals" hidden>
       <div class="card"><h2>سحوبات محتجزة</h2><div id="withdrawal-list"></div></div>
+    </section>
+
+    <section data-panel="users" hidden>
+      <div class="card"><h2>المستخدمون</h2><div id="user-list"></div></div>
     </section>
 
     <section data-panel="products" hidden>

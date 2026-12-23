@@ -1,17 +1,36 @@
 /**
- * Worker environment. Secrets are bound by Wrangler / Cloudflare dashboard
- * only — never committed, never sent to the APK.
- *
- * Financial operations stay DISABLED until integration + security review
- * are verified. Set FINANCIAL_OPERATIONS_ENABLED="true" only after that.
+ * Worker environment — Cloudflare bindings and public variables only.
+ * No secrets are needed: D1, R2 and Durable Objects are bound by Wrangler,
+ * and Cloudflare Access protects the owner. Financial operations stay
+ * DISABLED until integration + security review are verified.
  */
+export interface EmailBinding {
+  send(message: {
+    from: { email: string; name?: string };
+    to: string | string[];
+    subject: string;
+    text?: string;
+    html?: string;
+  }): Promise<unknown>;
+}
+
 export interface Env {
-  SUPABASE_URL: string;
-  SUPABASE_ANON_KEY: string;
-  /** service_role key — server-side only, bypasses RLS. */
-  SUPABASE_SERVICE_ROLE_KEY: string;
-  /** Owner's fixed Supabase user id (bound before first use). */
-  OWNER_USER_ID: string;
+  /** Cloudflare D1 database (waslayn-db). */
+  DB: D1Database;
+  /** Cloudflare R2 bucket (waslayn-files) — private documents & proofs. */
+  FILES: R2Bucket;
+  /** Durable Objects namespace for rate limiting / concurrency. */
+  RATE_LIMITER: DurableObjectNamespace;
+  /** Cloudflare Email Sending binding (optional until email is enabled). */
+  EMAIL?: EmailBinding;
+  /** Owner's email — the only account allowed past Cloudflare Access. */
+  OWNER_EMAIL: string;
+  /** Cloudflare Access application audience tag (aud). */
+  ACCESS_AUD: string;
+  /** Zero Trust team domain, e.g. "waslayn.cloudflareaccess.com". */
+  ACCESS_TEAM_DOMAIN: string;
+  /** Public site URL used in verification/reset emails. */
+  SITE_URL: string;
   /** "true" to allow real money movement. Default: disabled. */
   FINANCIAL_OPERATIONS_ENABLED?: string;
   /** "true" to accept KYC submissions. Default: enabled. */
