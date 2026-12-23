@@ -96,7 +96,7 @@ fun RecipientScreen(
         )
         Spacer(Modifier.height(28.dp))
         PrimaryButton(
-            text = stringResource(R.string.continue),
+            text = stringResource(R.string.continue_action),
             onClick = { if (viewModel.submitRecipient()) onContinue() },
         )
     }
@@ -229,7 +229,7 @@ fun ReviewRecipientScreen(
                 )
             }
             Spacer(Modifier.height(24.dp))
-            PrimaryButton(text = stringResource(R.string.continue), onClick = onContinue)
+            PrimaryButton(text = stringResource(R.string.continue_action), onClick = onContinue)
             Spacer(Modifier.height(12.dp))
             SecondaryButton(text = stringResource(R.string.edit_recipient), onClick = onEdit)
         }
@@ -526,7 +526,7 @@ private fun ExpiredCard(onRestart: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
-        PrimaryButton(text = stringResource(R.string.continue), onClick = onRestart)
+        PrimaryButton(text = stringResource(R.string.continue_action), onClick = onRestart)
     }
 }
 

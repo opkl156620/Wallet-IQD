@@ -99,7 +99,7 @@
     <string name="send_recipient_subtitle">أدخل رقم محفظة اختبار بالصيغة WLT-XXXX-XXXX-XXXX.</string>
     <string name="recipient_number">رقم المحفظة</string>
     <string name="use_sample_recipient">استخدام مستلم عيّنة</string>
-    <string name="continue">متابعة</string>
+    <string name="continue_action">متابعة</string>
     <string name="amount_title">المبلغ</string>
     <string name="amount_subtitle">دنانير عراقية صحيحة فقط. لا يمكن إنفاق الرصيد المحجوز.</string>
     <string name="amount_label">المبلغ (د.ع)</string>

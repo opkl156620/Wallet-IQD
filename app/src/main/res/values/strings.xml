@@ -99,7 +99,7 @@
     <string name="send_recipient_subtitle">Enter a test wallet number in the format WLT-XXXX-XXXX-XXXX.</string>
     <string name="recipient_number">Wallet number</string>
     <string name="use_sample_recipient">Use a sample recipient</string>
-    <string name="continue">Continue</string>
+    <string name="continue_action">Continue</string>
     <string name="amount_title">Amount</string>
     <string name="amount_subtitle">Whole Iraqi dinars only. The reserved balance cannot be spent.</string>
     <string name="amount_label">Amount (IQD)</string>
